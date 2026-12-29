@@ -1333,11 +1333,26 @@ function adminPage(){
   $('#ap_reset_sent').onclick=()=>{S.sent=[];save('private');notify();toast('هيبعت كل التنبيهات النشطة من تاني','ok')};
 }
 
+const DEFAULT_CAR_IMGS=[
+  'car-toyota-red.jpg', // 1
+  'car-toyota-red.jpg', // 2
+  'car-toyota-blk.jpg', // 3
+  'car-chevrolet.jpg',  // 4
+  'car-chevrolet.jpg',  // 5
+  'car-chevrolet.jpg',  // 6
+  'car-hyundai.jpg',    // 7
+  'car-hyundai.jpg',    // 8
+  'car-isuzu.jpg',      // 9
+  'car-isuzu.jpg',      // 10
+  'car-hilux.jpg'       // 11
+];
+const carFallback=i=>DEFAULT_CAR_IMGS[i]||LOGO;
 function home(){
   clearInterval(spin);cur=null;const dev=role=='dev';
   app.innerHTML=head()+`<main><div class="grid">${S.cars.map((c,i)=>{
-    const im=c.imgs[0]||'';
-    const imgTag=im?(isStoragePath(im)?`<img data-src-path="${esc(im)}" src="${LOGO}" alt="">`:`<img src="${esc(im)}" alt="">`):`<img src="${LOGO}" alt="">`;
+    const im=(c.imgs&&c.imgs[0])||'';
+    const fb=carFallback(i);
+    const imgTag=im?(isStoragePath(im)?`<img data-src-path="${esc(im)}" src="${fb}" alt="">`:`<img src="${esc(im)}" alt="">`):`<img src="${fb}" alt="">`;
     return`<button class="car ${worst(c)}" data-i="${i}"><div class="ph">${imgTag}</div><div class="f"><strong>${esc(c.name||'عربية '+(i+1))}</strong>${c.off?`<span class="tag no">موقوفة: ${esc(c.off)}${c.offd?' من '+c.offd:''}</span>`:''}${plate(c)}</div></button>`;
   }).join('')}</div></main>`;
 
@@ -1362,26 +1377,14 @@ const shrink=f=>createImageBitmap(f).then(b=>{
   for(let i=0;i<d.length;i+=4)for(let j=0;j<3;j++)d[i+j]=255*(d[i+j]/255)**g;x.putImageData(px,0,0);
   return v.toDataURL('image/jpeg',.82)
 });
-async function frames(file){
-  const v=document.createElement('video');v.muted=true;v.preload='auto';v.src=URL.createObjectURL(file);
-  const wait=ev=>new Promise((res,rej)=>{const t=setTimeout(rej,15000);v['on'+ev]=()=>{clearTimeout(t);res()};v.onerror=rej});
-  try{
-    await wait('loadeddata');if(!isFinite(v.duration)||!v.videoWidth)throw 0;
-    const c=document.createElement('canvas'),k=Math.min(1,900/v.videoWidth),out=[];c.width=v.videoWidth*k;c.height=v.videoHeight*k;
-    for(let i=0;i<48;i++){const s=wait('seeked');v.currentTime=(i+.5)*v.duration/48;await s;c.getContext('2d').drawImage(v,0,0,c.width,c.height);out.push(c.toDataURL('image/jpeg',.8))}
-    return out
-  }finally{URL.revokeObjectURL(v.src)}
-}
-
-// ====== صفحة العربية ======
 function car(){
   clearInterval(spin);const c=S.cars[cur],dev=role=='dev',carIdx=cur;
   c.hist||=S.parts.filter(p=>c.log[p.id]).map(p=>({id:p.id,n:p.n,...c.log[p.id],note:''}));
-  app.innerHTML=head()+`<main><div class="row"><button class="g" id="back">رجوع للعربيات</button><h2>${esc(c.name||'عربية '+(cur+1))}</h2>${plate(c)}</div><div class="view">${c.imgs.length?'<img id="v" alt="">':(dev?'ارفع صور العربية من تحت':`<img src="${LOGO}" alt="">`)}</div>${c.imgs.length>1?'<p>اسحب على الصورة علشان تلف العربية</p>':''}
-  <div class="box row">${dev?`<input data-c="name" placeholder="اسم / موديل العربية" value="${esc(c.name)}"><input data-c="plate" placeholder="النمر: أ ب ج ١٢٣٤" value="${esc(c.plate)}">`:''}${dev?`<label>العداد الحالي <input data-c="km" type="number" min="0" value="${c.km}"></label>`:`<h3>العداد: ${c.km!==''?(+c.km).toLocaleString()+' كم':'لسه متسجلش'}</h3>`}${dev?'<label>فيديو لفة حوالين العربية (أو صور) <input id="up" type="file" accept="video/*,image/*" multiple></label>':''}</div>
-  ${dev?`<div class="row tabs"><button id="t1">الصيانات اللي اتعملت قبل كده</button><button id="t2">إضافة صيانة دلوقتي</button></div><div class="box" id="now"><h2>إضافة صيانة دلوقتي</h2><div class="row"><div class="picks">${S.parts.map(p=>`<label><input type="checkbox" class="hp" value="${p.id}"> ${esc(p.n)} <input type="number" data-q="${p.id}" value="1" min="0.1" step="any" style="width:70px" title="الكمية (${unitOf(p)})"> <small style="color:var(--m)">${unitOf(p)}</small></label>`).join('')}</div><label>العداد وقتها <input id="hk" type="number" min="0"></label><input id="hd" type="date"><input id="hn" placeholder="ملاحظات"><button id="ha">تم</button></div></div>`:''}
+  app.innerHTML=head()+`<main><div class="row"><button class="g" id="back">رجوع للعربيات</button><h2>${esc(c.name||'عربية '+(cur+1))}</h2>${plate(c)}</div><div class="view">${c.imgs.length?'<img id="v" alt="">':(dev?'ارفع صور العربية من تحت':`<img src="${carFallback(cur)}" alt="">`)}</div>${c.imgs.length>1?'<p>اسحب على الصورة علشان تلف العربية</p>':''}
+  <div class="box row">${dev?`<input data-c="name" placeholder="اسم / موديل العربية" value="${esc(c.name)}"><input data-c="plate" placeholder="النمر: أ ب ج ١٢٣٤" value="${esc(c.plate)}">`:''}${dev?`<label>العداد الحالي <input data-c="km" type="number" min="0" value="${c.km}"></label>`:`<h3>العداد: ${c.km!==''?(+c.km).toLocaleString()+' كم':'لسه متسجلش'}</h3>`}</div>
+  ${dev?`<div class="row tabs"><button id="t1">الصيانات اللي اتعملت قبل كده</button><button id="t2">إضافة صيانة دلوقتي</button></div><div class="box" id="now"><h2>إضافة صيانة دلوقتي</h2><div class="row"><div class="picks">${S.parts.map(p=>`<label><input type="checkbox" class="hp" value="${p.id}"> ${esc(p.n)} <input type="number" data-q="${p.id}" value="1" min="0.1" step="any" style="width:70px" title="الكمية (${unitOf(p)})"> <small style="color:var(--m)">${unitOf(p)}</small></label>`).join('')}</div><label>العداد وقتها <input id="hk" type="number" min="0"></label><input id="hd" type="date"><input id="hn" placeholder="ملاحظات"><button id="ha">تم</button></div><hr style="border:none;border-top:1px solid #e5e7eb;margin:16px 0"><h3 style="margin:0 0 10px;font-size:15px;color:var(--r)">📦 صيانة من المخزون (قطعة إضافية)</h3><div class="row"><select id="ms_part"><option value="">-- اختار صنف من المخزون --</option><option value="__custom__">➕ صنف جديد</option>${S.parts.map(p=>{const q=(S.moves||[]).filter(m=>m.id==p.id).reduce((t,m)=>t+m.q,0);return`<option value="${esc(p.id)}">${esc(p.n)} (الرصيد: ${q} ${unitOf(p)})</option>`}).join('')}</select><input id="ms_new" placeholder="اسم القطعة (مثلاً: إكصدام)" style="display:none"><input id="ms_qty" type="number" min="0.1" step="any" value="1" style="width:82px" placeholder="الكمية"><span id="ms_u" class="unit-pill">قطعة</span><input id="ms_km" type="number" min="0" placeholder="العداد (كم)" value="${c.km||''}"><input id="ms_date" type="date" value="${today()}"><input id="ms_cost" type="number" min="0" placeholder="التكلفة (اختياري)"><input id="ms_note" placeholder="ملاحظات"><button id="ms_add" style="background:#1d2229">سجّل واخصم من المخزون</button></div></div>`:''}
   <div id="old"><div class="box"><h2>الصيانات اللي اتعملت قبل كده</h2>${c.hist.length?`<table><tr><th>القطعة</th><th>العداد (كم)</th><th>التاريخ</th><th>ملاحظات</th><th>الكمية</th><th>التكلفة</th>${dev?'<th></th>':''}</tr>${c.hist.map((x,i)=>`<tr><td>${esc(x.n)}</td><td>${x.km!==''?(+x.km).toLocaleString():'-'}</td><td>${esc(x.date||'-')}</td><td>${esc(x.note)}</td><td>${x.qty?fmtQty(x.qty,S.parts.find(p=>p.id==x.id)||x.n):'-'}</td><td>${x.cost||'-'}</td>${dev?`<td>${kb(`data-del="${i}"`)}</td>`:''}</tr>`).join('')}</table>`:'مفيش صيانات مسجلة'}</div>
-  <div class="box"><h2>الصيانة الجاية</h2><table><tr><th>القطعة</th><th>الميعاد</th><th>الحالة</th></tr>${S.parts.map(p=>{const[k,t,n]=status(c,p);return`<tr><td>${esc(p.n)}</td><td>${n}</td><td><span class="tag ${k}">${t}</span></td></tr>`}).join('')}</table></div></div></main>`;
+  <div class="box"><h2>الصيانة الجاية</h2><table><tr><th>القطعة</th><th>الميعاد</th><th>الحالة</th></tr>${S.parts.filter(p=>+p.km>0).map(p=>{const[k,t,n]=status(c,p);return`<tr><td>${esc(p.n)}</td><td>${n}</td><td><span class="tag ${k}">${t}</span></td></tr>`}).join('')}</table></div></div></main>`;
 
   nav();$('#back').onclick=home;
   const v=$('#v');
@@ -1405,6 +1408,48 @@ function car(){
   extra(c);
   $('.view').insertAdjacentHTML('beforebegin',dev?`<div class="row" style="margin-top:10px"><label>حالة العربية <select id="off">${['','في الورشة','عطلانة'].map(v=>`<option value="${v}" ${v==(c.off||'')?'selected':''}>${v||'شغالة'}</option>`).join('')}</select></label></div>`:c.off?`<p><span class="tag no">موقوفة: ${esc(c.off)}</span></p>`:'');
   if(dev)$('#off').onchange=e=>{c.off=e.target.value;c.offd=c.off?today():'';lg((c.plate||c.name)+': '+(c.off||'رجعت الشغل'));save('both');car()};
+  if(dev&&$('#ms_part')){
+    const updMsU=()=>{
+      const v=$('#ms_part').value;
+      const isCust=v==='__custom__';
+      $('#ms_new').style.display=isCust?'':'none';
+      if(isCust){$('#ms_u').textContent='قطعة';$('#ms_new').focus();return}
+      const p=S.parts.find(x=>x.id===v);
+      $('#ms_u').textContent=p?unitOf(p):'قطعة';
+      if(p&&!$('#ms_cost').value&&p.price>0)$('#ms_cost').value=+(p.price*(+$('#ms_qty').value||1)).toFixed(2);
+    };
+    $('#ms_part').onchange=updMsU;
+    $('#ms_add').onclick=()=>{
+      const v=$('#ms_part').value,qty=+(+$('#ms_qty').value||1);
+      if(!v)return toast('اختار صنف من المخزون الأول','err');
+      if(!(qty>0))return toast('اكتب كمية صحيحة','err');
+      let partId=v,partName='',unit='قطعة',costVal=+$('#ms_cost').value||0;
+      if(v==='__custom__'){
+        partName=$('#ms_new').value.trim();
+        if(!partName)return toast('اكتب اسم القطعة الأول','err');
+        const ex=S.parts.find(x=>x.n.trim()===partName);
+        if(ex){partId=ex.id;unit=unitOf(ex)}
+        else{partId='custom-'+Date.now()}
+      }else{
+        const p=S.parts.find(x=>x.id===v);
+        if(!p)return toast('الصنف مش موجود','err');
+        partName=p.n;unit=unitOf(p);
+        if(!costVal&&p.price>0)costVal=+(p.price*qty).toFixed(2);
+        S.moves||=[];
+        S.moves.push({id:partId,q:-qty,date:new Date().toISOString()});
+      }
+      const kmVal=$('#ms_km').value!==''?+$('#ms_km').value:(c.km!==''?+c.km:'');
+      const dVal=$('#ms_date').value||today();
+      const noteVal=$('#ms_note').value.trim();
+      c.hist||=[];
+      c.hist.unshift({id:partId,n:partName,km:kmVal,date:dVal,note:noteVal,qty,cost:costVal||''});
+      if(kmVal!==''&&(c.km===''||kmVal>+c.km))c.km=kmVal;
+      lg(`صيانة من المخزون (${c.plate||c.name}): ${partName} (${qty} ${unit})`);
+      save('both');
+      toast(`اتسجلت الصيانة: ${partName}${v!=='__custom__'?' واتخصم '+qty+' '+unit+' من المخزون':''}`,'ok');
+      S.tab=0;car();
+    };
+  }
   $('main').insertAdjacentHTML('beforeend','<p class="row"><button id="cp">اطبع ملف العربية</button><button id="wo">أمر شغل للورشة</button></p>');
   carPrint(c);
   if(!dev)return;
@@ -1427,28 +1472,7 @@ function car(){
     const[x]=c.hist.splice(t.dataset.del,1);lg((c.plate||c.name)+': مسح صيانة '+x.n);
     if(x.ref)S.moves=S.moves.filter(m=>m.ref!=x.ref);relog(x.id);save('both');car();
   });
-  $('#up').onchange=async e=>{
-    const files=[...e.target.files].sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
-    if(!files.length)return;
-    try{
-      const vid=files.find(x=>x.type.startsWith('video'));
-      setSync(vid?'جاري استخراج 48 صورة من الفيديو...':'جاري ضغط الصور...','');
-      const dataUrls=vid?await frames(vid):await Promise.all(files.map(shrink));
-      const ts=Date.now(),paths=[];
-      for(let i=0;i<dataUrls.length;i++){
-        setSync(`جاري رفع صورة ${i+1} من ${dataUrls.length} إلى Storage...`,'');
-        const p=`cars/${carIdx}/${vid?'360-':''}${ts}-${i}.jpg`;
-        paths.push(await uploadImageData(dataUrls[i],p));
-      }
-      c.imgs=paths;frame=0;lg((c.plate||c.name)+`: رفع ${paths.length} صورة`);save('both');
-      toast(`تم رفع ${paths.length} صورة بنجاح`,'ok');car();
-    }catch(x){
-      setSync('');
-      toast('الرفع فشل: '+(x.message||'استخدم فيديو MP4 (H.264) أو صور JPG'),'err');
-    }
-  };
-}
-
+  }
 
 // ====== دعم تثبيت التطبيق على الموبايل (PWA) ======
 let deferredPrompt=null;
