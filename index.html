@@ -286,7 +286,7 @@ const save=(which='both')=>{
   targets.forEach(w=>{
     if(w==='private'&&role!=='dev')return;
     clearTimeout(saveTimers[w]);
-    saveTimers[w]=setTimeout(()=>pushState(w),280);
+    saveTimers[w]=setTimeout(()=>{saveTimers[w]=null;pushState(w)},280);
   });
 };
 
@@ -1072,26 +1072,51 @@ function garage(from='',to=''){
   app.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{lg('مسح مصروف جراج: '+S.garage.splice(b.dataset.x,1)[0].text);save('private');garage(from,to)})
 }
 document.onclick=e=>{const d=e.target.closest&&e.target.closest('.dd'),btn=e.target.closest&&e.target.closest('.dd>button');document.querySelectorAll('.dd').forEach(x=>x.classList.toggle('open',!!btn&&x===d&&!x.classList.contains('open')))};
+const NOTIF_STORE_KEY='pc_notif_sent_v1';
+const getLocalSent=()=>{try{const v=JSON.parse(localStorage.getItem(NOTIF_STORE_KEY)||'[]');return Array.isArray(v)?v:[]}catch(e){return []}};
+const setLocalSent=arr=>{try{localStorage.setItem(NOTIF_STORE_KEY,JSON.stringify(arr))}catch(e){}};
 let busy=false;
 async function notify(){
   if(busy||role!=='dev')return;
   const all=alerts(),keys=all.map(x=>x.key);
-  S.sent=(S.sent||[]).filter(k=>keys.includes(k));
-  const n=all.filter(x=>!S.sent.includes(x.key)).slice(0,10);
+  const localSent=getLocalSent().filter(k=>keys.includes(k));
+  setLocalSent(localSent);
+  const n=all.filter(x=>!localSent.includes(x.key)).slice(0,10);
   if(!n.length)return;
-  const hasWA=(S.wa||[]).some(w=>w.phone&&w.key);
   const hasNotif=('Notification' in window&&Notification.permission==='granted');
-  if(!hasWA&&!hasNotif)return;
+  if(!hasNotif)return;
   busy=true;
   try{
-    const txt=n.map(x=>x.text).join('\n');
-    if(hasNotif)pushBrowserNotif(`Petro Crose — تنبيه (${n.length})`,n.slice(0,3).map(x=>x.text).join(' | '));
-    if(hasWA)await waSend('Petro Crose\n'+txt);
-    S.sent.push(...n.map(x=>x.key));
-    save('private');
+    pushBrowserNotif(`Petro Crose — تنبيه (${n.length})`,n.slice(0,3).map(x=>x.text).join(' | '));
+    localSent.push(...n.map(x=>x.key));
+    setLocalSent(localSent);
   }catch(e){}
   busy=false;
 }
+let syncChecking=false;
+async function checkRemoteUpdates(){
+  if(syncChecking||busy||!sb||!user||role!=='dev'||document.hidden)return;
+  if(saveTimers.shared||saveTimers.private)return;
+  syncChecking=true;
+  try{
+    const {data:states,error}=await sb.from('app_state').select('id,version');
+    if(error||!states)return;
+    let changed=false;
+    states.forEach(row=>{
+      if(row.id==='shared'&&(row.version||0)>(ver.shared||0))changed=true;
+      if(row.id==='private'&&(row.version||0)>(ver.private||0))changed=true;
+    });
+    if(changed){
+      await loadAllData();
+      if(cur===null&&$('.grid')&&typeof home==='function')home();
+      else await notify();
+    }
+  }catch(e){}
+  syncChecking=false;
+}
+setInterval(checkRemoteUpdates,20000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkRemoteUpdates()});
+window.addEventListener('focus',()=>checkRemoteUpdates());
 const nav=()=>{
   notify();$('#out').onclick=logout;
   app.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{if(b.dataset.go==='')return home();cur=+b.dataset.go;frame=0;S.tab=0;car()});
@@ -1109,7 +1134,7 @@ function stock(add){
   if(add){
     const updUnit=()=>{const pt=S.parts.find(x=>x.id===$('#si').value);if($('#su_lbl')&&pt)$('#su_lbl').textContent=unitOf(pt)};
     $('#si').onchange=updUnit;updUnit();
-    $('#sok').onclick=()=>{const id=$('#si').value,q=+$('#sq').value;if(!id||!q)return $('#sm').textContent='اكتب كمية صحيحة';const pt=S.parts.find(p=>p.id==id);S.moves.push({id,q,date:new Date().toISOString()});lg('مخزون: '+pt.n+' '+fmtQty(q,pt));save('both');$('#sq').value='';$('#sm').textContent='اتضاف. الكمية دلوقتي: '+fmtQty(qty(id),pt)};
+    $('#sok').onclick=()=>{const id=$('#si').value,q=+$('#sq').value;if(!id||!q)return $('#sm').textContent='اكتب كمية صحيحة';const pt=S.parts.find(p=>p.id==id);S.moves.push({id,q,date:new Date().toISOString()});lg('مخزون: '+pt.n+' '+fmtQty(q,pt));save('both');notify();$('#sq').value='';$('#sm').textContent='اتضاف. الكمية دلوقتي: '+fmtQty(qty(id),pt)};
     const updEUnit=()=>{const pt=S.parts.find(x=>x.id===$('#ei').value);if($('#eu_lbl')&&pt)$('#eu_lbl').textContent=unitOf(pt)};
     $('#ei').onchange=updEUnit;updEUnit();
     $('#eok').onclick=()=>{
@@ -1119,6 +1144,7 @@ function stock(add){
       S.moves.push({id,q:-raw,date:new Date().toISOString()});
       lg('تعديل مخزون (خصم): '+pt.n+' -'+fmtQty(raw,pt));
       save('both');
+      notify();
       $('#eq').value='';
       $('#em').textContent='اتخصم '+fmtQty(raw,pt)+'. الرصيد دلوقتي: '+fmtQty(qty(id),pt);
       toast('اتخصم '+fmtQty(raw,pt)+' من '+pt.n,'ok');
