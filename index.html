@@ -485,7 +485,7 @@ function status(c,p){
 }
 const worst=c=>{const a=S.parts.map(p=>status(c,p)[0]);return['late','soon','no','ok'].find(x=>a.includes(x))||'no'};
 const plate=c=>`<span class="plate"><i>مصر EGYPT</i><b>${esc(c.plate||'ــــ')}</b></span>`;
-const head=()=>`<header><img src="${LOGO}" alt=""><h1>Petro Crose<br><small>متابعة صيانة العربيات</small></h1><div class="hmeta"><span class="pill">${role=='dev'?'أدمن':'موظف'}</span><button class="g" id="out">خروج</button></div></header><nav><div class="dd cars"><button id="nm">الصيانة ▾</button><div><button data-go="">كل العربيات</button>${S.cars.map((c,i)=>`<button data-go="${i}">${esc(c.name||'عربية '+(i+1))} ${esc(c.plate)}</button>`).join('')}</div></div>${role=='dev'?'<button id="nb">المشتريات</button><button id="nu">الموردين</button><button id="na">سجل التعديلات</button><button id="ny">المرتبات</button><button id="nx">أسعار الموردين</button><button id="ng">مصاريف الجراج</button>':''}<div class="dd"><button>المخزون ▾</button><div>${role=='dev'?'<button id="sa">إضافة مخزون</button>':''}<button id="sc">المخزون الحالي</button></div></div>${role=='dev'?'<button id="nadmin" style="margin-right:auto">Admin</button>':''}</nav>`;
+const head=()=>`<header><img src="${LOGO}" alt=""><h1>Petro Crose<br><small>متابعة صيانة العربيات</small></h1><div class="hmeta"><span class="pill">${role=='dev'?'أدمن':'موظف'}</span><button class="g" id="out">خروج</button></div></header><nav><div class="dd cars"><button id="nm">الصيانة ▾</button><div><button data-go="">كل العربيات</button>${S.cars.map((c,i)=>`<button data-go="${i}">${esc(c.name||'عربية '+(i+1))} ${esc(c.plate)}</button>`).join('')}</div></div>${role=='dev'?'<button id="nb">المشتريات</button><button id="nu">الموردين</button><button id="na">سجل التعديلات</button><button id="ny">المرتبات</button><button id="nx">أسعار الموردين</button><button id="ng">مصاريف الجراج</button>':''}<div class="dd"><button>المخزون ▾</button><div>${role=='dev'?'<button id="sa">إضافة مخزون</button><button id="sn_btn">إضافة أصناف جديدة</button>':''}<button id="sc">المخزون الحالي</button></div></div>${role=='dev'?'<button id="nadmin" style="margin-right:auto">Admin</button>':''}</nav>`;
 
 function alerts(){
   const a=[];
@@ -529,7 +529,7 @@ function pushBrowserNotif(title,body){
     const opts={
       body,
       icon:'icon-192.png',
-      badge:'icon-192.png',
+      badge:'badge-96.png',
       tag:'petrocrose-alert-'+Date.now(),
       renotify:true,
       requireInteraction:true,
@@ -943,13 +943,20 @@ function suppliers(){
   const supU=x=>x.unit||(x.partId?(unitOf(S.parts.find(p=>p.id===x.partId))==='L'?'لتر':'قطعة'):'');
   const fmtSupQ=x=>{if(!x.qty)return'-';const u=supU(x);return u?`${x.qty} ${u}`:String(x.qty)};
   const fmtSupP=x=>{if(!x.price)return'-';const u=supU(x);return u?`${x.price} / ${u}`:String(x.price)};
-  page(`<div class="box"><h2>الموردين</h2><div class="row"><input id="sn" placeholder="المورد"><select id="spart"><option value="">-- صنف من المخزون (اختياري) --</option>${S.parts.map(p=>`<option value="${esc(p.id)}">${esc(p.n)}</option>`).join('')}</select><input id="st" placeholder="اشتريت إيه"><input id="su1" type="number" min="0" step="any" placeholder="العدد"><select id="sunit" title="الوحدة" style="min-width:82px;width:auto"><option value="قطعة">قطعة</option><option value="لتر">لتر</option></select><input id="su2" type="number" min="0" step="any" placeholder="سعر الوحدة"><span id="sp_unit" class="unit-pill">/ قطعة</span><input id="sa1" type="number" placeholder="الإجمالي"><input id="sp" type="number" placeholder="المدفوع"><button id="sb">ضيف</button></div>${tbl(['المورد','عليك له'],Object.entries(bal))}</div><div class="box">${tblx(['التاريخ','المورد','البيان','العدد','سعر الوحدة','الإجمالي','المدفوع'],S.sup.map(x=>[dmy(x.date),x.name,x.text+(x.partId?' ✓مخزون':''),fmtSupQ(x),fmtSupP(x),x.total,x.paid]),i=>`data-x="${i}"`)}</div>`);
+  page(`<div class="box"><h2>الموردين</h2><div class="row"><input id="sn" placeholder="المورد"><select id="spart"><option value="">-- صنف من المخزون (اختياري) --</option><option value="__new__">➕ صنف جديد (اكتبه بإيدك)...</option>${S.parts.map(p=>`<option value="${esc(p.id)}">${esc(p.n)}</option>`).join('')}</select><input id="st" placeholder="اشتريت إيه"><input id="su1" type="number" min="0" step="any" placeholder="العدد"><select id="sunit" title="الوحدة" style="min-width:82px;width:auto"><option value="قطعة">قطعة</option><option value="لتر">لتر</option></select><input id="su2" type="number" min="0" step="any" placeholder="سعر الوحدة"><span id="sp_unit" class="unit-pill">/ قطعة</span><input id="sa1" type="number" placeholder="الإجمالي"><input id="sp" type="number" placeholder="المدفوع"><button id="sb">ضيف</button></div>${tbl(['المورد','عليك له'],Object.entries(bal))}</div><div class="box">${tblx(['التاريخ','المورد','البيان','العدد','سعر الوحدة','الإجمالي','المدفوع'],S.sup.map(x=>[dmy(x.date),x.name,x.text+(x.partId?' ✓مخزون':''),fmtSupQ(x),fmtSupP(x),x.total,x.paid]),i=>`data-x="${i}"`)}</div>`);
   const syncUnitLbl=()=>{const u=$('#sunit').value||'قطعة';if($('#sp_unit'))$('#sp_unit').textContent='/ '+u};
   const calc=()=>{const q=$('#su1').value,pr=$('#su2').value;if(q===''||pr==='')return $('#sa1').value='';const t=(+q)*(+pr);$('#sa1').value=Number.isFinite(t)?+t.toFixed(2):''};
   $('#su1').oninput=$('#su2').oninput=calc;
   $('#sunit').onchange=syncUnitLbl;
   $('#spart').onchange=()=>{
-    const part=S.parts.find(p=>p.id===$('#spart').value);
+    const val=$('#spart').value;
+    if(val==='__new__'){
+      $('#st').placeholder='اكتب اسم الصنف الجديد هنا';
+      $('#st').focus();
+      return;
+    }
+    $('#st').placeholder='اشتريت إيه';
+    const part=S.parts.find(p=>p.id===val);
     if(!part)return;
     if(!$('#st').value.trim())$('#st').value=part.n;
     $('#sunit').value=unitOf(part)==='L'?'لتر':'قطعة';
@@ -958,10 +965,22 @@ function suppliers(){
   };
   syncUnitLbl();
   $('#sb').onclick=()=>{
-    const name=$('#sn').value.trim(),partId=$('#spart').value,qty=+$('#su1').value||0,unit=$('#sunit').value||'قطعة',price=+$('#su2').value||0,total=+$('#sa1').value||0,paid=+$('#sp').value||0;
+    const name=$('#sn').value.trim(),rawPartId=$('#spart').value,qty=+$('#su1').value||0,unit=$('#sunit').value||'قطعة',price=+$('#su2').value||0,total=+$('#sa1').value||0,paid=+$('#sp').value||0;
     if(!name||!(total||paid))return toast('اكتب المورد والمبلغ','err');
     const ref='sup-'+Date.now();
-    const text=$('#st').value.trim()||(partId?(S.parts.find(p=>p.id===partId)?.n||''):'');
+    let partId=rawPartId;
+    const typedText=$('#st').value.trim();
+    if(rawPartId==='__new__'){
+      if(!typedText)return toast('اكتب اسم الصنف الجديد الأول','err');
+      const existing=S.parts.find(p=>p.n.trim()===typedText);
+      if(existing){partId=existing.id}
+      else{
+        partId='p'+Date.now();
+        S.parts.push({id:partId,n:typedText,unit:unit==='لتر'?'L':'قطعة',km:'',warn:1000,min:0,price:price||0});
+        lg('إضافة صنف جديد من الموردين: '+typedText);
+      }
+    }
+    const text=typedText||(partId?(S.parts.find(p=>p.id===partId)?.n||''):'');
     S.sup.unshift({date:today(),name,text,qty:qty||'',unit:qty||price?unit:'',price:price||'',total,paid,partId:partId||'',ref});
     let addedStock=false,updatedPrice=false;
     if(partId){
@@ -1077,7 +1096,7 @@ const nav=()=>{
   notify();$('#out').onclick=logout;
   app.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{if(b.dataset.go==='')return home();cur=+b.dataset.go;frame=0;S.tab=0;car()});
   if(role=='dev'){$('#nb').onclick=()=>shop();$('#nu').onclick=suppliers;$('#na').onclick=audit;$('#ny').onclick=()=>payroll();$('#nx').onclick=prices;$('#ng').onclick=()=>garage();$('#nadmin').onclick=adminPage}
-  $('#sc').onclick=()=>stock(false);if($('#sa'))$('#sa').onclick=()=>stock(true)
+  $('#sc').onclick=()=>stock(false);if($('#sa'))$('#sa').onclick=()=>stock(true);if($('#sn_btn'))$('#sn_btn').onclick=()=>newPartsPage()
 };
 function stock(add){
   if(add&&role!='dev')return;S.moves||=[];const qty=id=>S.moves.filter(m=>m.id==id).reduce((t,m)=>t+m.q,0);
@@ -1118,6 +1137,42 @@ function stock(add){
     };
   }
 }
+function newPartsPage(){
+  if(role!='dev')return;
+  S.moves||=[];
+  const qty=id=>S.moves.filter(m=>m.id==id).reduce((t,m)=>t+m.q,0);
+  page(`<div class="box">
+    <h2>➕ إضافة أصناف جديدة للمخزون</h2>
+    <div class="row">
+      <input id="np_name" placeholder="اسم الصنف الجديد (مثلاً: فلتر ديزل)">
+      <select id="np_unit" style="min-width:95px;width:auto"><option value="قطعة">قطعة</option><option value="L">لتر (L)</option></select>
+      <input id="np_qty" type="number" min="0" step="any" placeholder="الكمية المبدئية (اختياري)">
+      <input id="np_min" type="number" min="0" step="any" placeholder="حد التنبيه (اختياري)">
+      <button id="np_add">حفظ الصنف</button>
+    </div>
+    <p id="np_msg" style="margin:8px 0 0;color:var(--m);font-size:13px"></p>
+  </div>
+  <div class="box">
+    <h2>الأصناف المسجلة حالياً (${S.parts.length})</h2>
+    <table>
+      <tr><th>الصنف</th><th>الوحدة</th><th>الرصيد الحالي</th><th>حد التنبيه</th></tr>
+      ${S.parts.map(p=>`<tr><td><strong>${esc(p.n)}</strong></td><td>${unitOf(p)}</td><td>${qty(p.id)}</td><td>${p.min||0}</td></tr>`).join('')}
+    </table>
+  </div>`);
+  $('#np_add').onclick=()=>{
+    const name=$('#np_name').value.trim(),unit=$('#np_unit').value||'قطعة',initQ=+$('#np_qty').value||0,minQ=+$('#np_min').value||0;
+    if(!name)return $('#np_msg').textContent='اكتب اسم الصنف الأول';
+    if(S.parts.some(p=>p.n.trim()===name))return $('#np_msg').textContent='الصنف ده موجود بالفعل في المخزون';
+    const id='p'+Date.now();
+    S.parts.push({id,n:name,unit,km:'',warn:1000,min:minQ,price:0});
+    if(initQ>0)S.moves.push({id,q:initQ,date:new Date().toISOString()});
+    lg('إضافة صنف جديد: '+name+(initQ>0?` (${initQ} ${unit})`:''));
+    save('both');
+    toast('اتحفظ الصنف الجديد في المخزون والموردين: '+name,'ok');
+    newPartsPage();
+  };
+}
+
 function marks(){
   app.querySelectorAll('.car').forEach(b=>{
     const c=S.cars[b.dataset.i],w=document.createElement('div');w.className='wrap';b.before(w);w.append(b);
