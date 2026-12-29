@@ -510,7 +510,46 @@ function alerts(){
   }));
   return a
 }
+const VAPID_PUBLIC_KEY='BJjdHutsmO3Op3YldJcB9L41yVM7gfv3KoltvY2jK9NGT2iV4IDQanjcSd1kqZ02taXk9pgTQv2SZOq6aIMnapQ';
 if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){navigator.serviceWorker.register('./sw.js').catch(()=>{})}
+function urlBase64ToUint8Array(b64){
+  const pad='='.repeat((4-b64.length%4)%4);
+  const raw=atob((b64+pad).replace(/-/g,'+').replace(/_/g,'/'));
+  return Uint8Array.from([...raw].map(c=>c.charCodeAt(0)));
+}
+let pushSubDone=false;
+async function ensurePushSubscription(force=false){
+  try{
+    if(pushSubDone&&!force)return true;
+    if(!sb||!user||!('serviceWorker' in navigator)||!('PushManager' in window))return false;
+    if(!('Notification' in window)||Notification.permission!=='granted')return false;
+    const reg=await navigator.serviceWorker.ready;
+    if(!reg||!reg.pushManager)return false;
+    let sub=await reg.pushManager.getSubscription();
+    if(!sub){
+      sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:urlBase64ToUint8Array(VAPID_PUBLIC_KEY)});
+    }
+    const j=sub.toJSON();
+    if(!j||!j.endpoint||!j.keys||!j.keys.p256dh||!j.keys.auth)return false;
+    const {error}=await sb.from('push_subscriptions').upsert({
+      user_id:user.id,
+      endpoint:j.endpoint,
+      p256dh:j.keys.p256dh,
+      auth:j.keys.auth
+    },{onConflict:'endpoint'});
+    if(error){console.warn('push sub save error',error);return false}
+    pushSubDone=true;
+    return true;
+  }catch(e){console.warn('push subscribe error',e);return false}
+}
+async function sendRemotePush(title,body){
+  try{
+    if(!sb||!user)return false;
+    const {error}=await sb.functions.invoke('send-push',{body:{title,body}});
+    if(error){console.warn('send-push error',error);return false}
+    return true;
+  }catch(e){console.warn('send-push failed',e);return false}
+}
 function showPopupBanner(title,body){
   try{
     document.querySelectorAll('.popup-notif').forEach(el=>el.remove());
@@ -1078,16 +1117,19 @@ const setLocalSent=arr=>{try{localStorage.setItem(NOTIF_STORE_KEY,JSON.stringify
 let busy=false;
 async function notify(){
   if(busy||role!=='dev')return;
+  ensurePushSubscription();
   const all=alerts(),keys=all.map(x=>x.key);
   const localSent=getLocalSent().filter(k=>keys.includes(k));
   setLocalSent(localSent);
   const n=all.filter(x=>!localSent.includes(x.key)).slice(0,10);
   if(!n.length)return;
   const hasNotif=('Notification' in window&&Notification.permission==='granted');
-  if(!hasNotif)return;
   busy=true;
   try{
-    pushBrowserNotif(`Petro Crose — تنبيه (${n.length})`,n.slice(0,3).map(x=>x.text).join(' | '));
+    const title=`Petro Crose — تنبيه (${n.length})`;
+    const body=n.slice(0,3).map(x=>x.text).join(' | ');
+    if(hasNotif)pushBrowserNotif(title,body);
+    await sendRemotePush(title,body);
     localSent.push(...n.map(x=>x.key));
     setLocalSent(localSent);
   }catch(e){}
@@ -1348,15 +1390,18 @@ function adminPage(){
   $('#ap_notif_on').onclick=async()=>{
     if(!('Notification' in window))return toast('المتصفح ده مش بيدعم الإشعارات','err');
     const res=await Notification.requestPermission();
-    if(res==='granted'){pushBrowserNotif('Petro Crose','تم تفعيل إشعارات الصيانة والمخزون!');toast('اتفعّلت إشعارات الموبايل','ok')}
+    if(res==='granted'){const ok=await ensurePushSubscription(true);pushBrowserNotif('Petro Crose','تم تفعيل إشعارات الصيانة والمخزون!');toast(ok?'اتفعّلت الإشعارات واتربط التليفون بالسيرفر ✓':'اتفعّلت إشعارات الموبايل','ok')}
     else toast('تم رفض الإشعارات من إعدادات المتصفح','err');
     adminPage();
   };
-  $('#ap_notif_test').onclick=()=>{
-    if(pushBrowserNotif('تجربة من Petro Crose','لو وصلتلك الرسالة دي يبقى إشعارات الصيانة والمخزون شغالة!'))toast('اتبعت إشعار التجربة','ok');
+  $('#ap_notif_test').onclick=async()=>{
+    await ensurePushSubscription(true);
+    const localOk=pushBrowserNotif('تجربة من Petro Crose','لو وصلتلك الرسالة دي يبقى إشعارات الصيانة والمخزون شغالة!');
+    const remoteOk=await sendRemotePush('تجربة من Petro Crose','إشعار تجريبي وصل لكل التليفونات المسجلة حتى لو الـ App مقفول!');
+    if(localOk||remoteOk)toast(remoteOk?'اتبعت إشعار التجربة لكل التليفونات المسجلة ✓':'اتبعت إشعار محلي على التليفون ده','ok');
     else toast('فعّل الإشعارات الأول من زرار "تفعيل الإشعارات"','err');
   };
-  $('#ap_reset_sent').onclick=()=>{S.sent=[];save('private');notify();toast('هيبعت كل التنبيهات النشطة من تاني','ok')};
+  $('#ap_reset_sent').onclick=()=>{setLocalSent([]);S.sent=[];save('private');notify();toast('هيبعت كل التنبيهات النشطة من تاني','ok')};
 }
 
 const DEFAULT_CAR_IMGS=[
