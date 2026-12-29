@@ -542,13 +542,27 @@ async function ensurePushSubscription(force=false){
     return true;
   }catch(e){console.warn('push subscribe error',e);return false}
 }
-async function sendRemotePush(title,body){
+async function sendRemotePush(title,body,returnErr=false){
   try{
-    if(!sb||!user)return false;
-    const {error}=await sb.functions.invoke('send-push',{body:{title,body}});
-    if(error){console.warn('send-push error',error);return false}
-    return true;
-  }catch(e){console.warn('send-push failed',e);return false}
+    if(!sb||!user)return returnErr?{ok:false,err:'غير مسجل دخول'}:false;
+    const {data:sd}=await sb.auth.getSession();
+    const tok=sd?.session?.access_token||'';
+    const opts={body:{title,body}};
+    if(tok)opts.headers={Authorization:'Bearer '+tok};
+    const {data,error}=await sb.functions.invoke('send-push',opts);
+    if(error){
+      let detail=error.message||'فشل الاتصال بالسيرفر';
+      try{if(error.context&&error.context.json){const j=await error.context.json();if(j&&j.error)detail=j.error}}catch(_){}
+      console.warn('send-push error',detail);
+      return returnErr?{ok:false,err:detail}:false;
+    }
+    if(data&&data.error)return returnErr?{ok:false,err:data.error}:false;
+    return returnErr?{ok:true,sent:data?.sent??0,total:data?.total??0}:true;
+  }catch(e){
+    const msg=e?.message||'خطأ غير معروف';
+    console.warn('send-push failed',msg);
+    return returnErr?{ok:false,err:msg}:false;
+  }
 }
 function showPopupBanner(title,body){
   try{
@@ -1395,11 +1409,11 @@ function adminPage(){
     adminPage();
   };
   $('#ap_notif_test').onclick=async()=>{
-    await ensurePushSubscription(true);
+    const subOk=await ensurePushSubscription(true);
     const localOk=pushBrowserNotif('تجربة من Petro Crose','لو وصلتلك الرسالة دي يبقى إشعارات الصيانة والمخزون شغالة!');
-    const remoteOk=await sendRemotePush('تجربة من Petro Crose','إشعار تجريبي وصل لكل التليفونات المسجلة حتى لو الـ App مقفول!');
-    if(localOk||remoteOk)toast(remoteOk?'اتبعت إشعار التجربة لكل التليفونات المسجلة ✓':'اتبعت إشعار محلي على التليفون ده','ok');
-    else toast('فعّل الإشعارات الأول من زرار "تفعيل الإشعارات"','err');
+    const r=await sendRemotePush('تجربة من Petro Crose','إشعار تجريبي وصل لكل التليفونات المسجلة حتى لو الـ App مقفول!',true);
+    if(r.ok)toast(`اتبعت لكل الأجهزة ✓ (${r.sent}/${r.total})${subOk?'':' [الجهاز ده لم يُربط]'}`.trim(),'ok');
+    else toast('خطأ السيرفر: '+r.err,'err');
   };
   $('#ap_reset_sent').onclick=()=>{setLocalSent([]);S.sent=[];save('private');notify();toast('هيبعت كل التنبيهات النشطة من تاني','ok')};
 }
