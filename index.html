@@ -406,13 +406,33 @@ async function hydrateImages(root=document){
 // ====== تحميل البيانات من Supabase بعد الدخول ======
 async function loadAllData(){
   setSync('جاري تحميل البيانات...','');
-  const {data:prof,error:pErr}=await sb.from('profiles').select('role').eq('user_id',user.id).maybeSingle();
+  let prof=null,pErr=null;
+  const rFull=await sb.from('profiles').select('role,display_name,allowed_car,perms').eq('user_id',user.id).maybeSingle();
+  if(rFull.error){
+    const rMin=await sb.from('profiles').select('role').eq('user_id',user.id).maybeSingle();
+    prof=rMin.data;pErr=rMin.error;
+  }else{prof=rFull.data}
   if(pErr)throw pErr;
-  if(!prof||!['dev','staff'].includes(prof.role)){
+  if(!prof||!['dev','staff','driver'].includes(prof.role)){
     await sb.auth.signOut();
-    throw new Error('المستخدم ده ملوش صلاحية في جدول profiles (لازم dev أو staff)');
+    throw new Error('المستخدم ده ملوش صلاحية في جدول profiles (لازم dev أو staff أو driver)');
   }
   role=prof.role;
+  window.userProf={
+    role:prof.role,
+    display_name:prof.display_name||'',
+    allowed_car:(prof.allowed_car===0||prof.allowed_car>0)?+prof.allowed_car:null,
+    perms:Array.isArray(prof.perms)?prof.perms:[]
+  };
+  window.USER_PERMS=[
+    ['odo','تصوير العداد وتحديثه'],
+    ['next_maint','رؤية الصيانة الجاية'],
+    ['maint_add','إضافة صيانة'],
+    ['licenses','رؤية الرخص وبيانات السواقين'],
+    ['stock','رؤية المخزون الحالي']
+  ];
+  window.can=k=>role==='dev'||(Array.isArray(window.userProf.perms)&&window.userProf.perms.includes(k));
+  window.curUserLabel=()=>(window.userProf.display_name||(user&&user.email?user.email.split('@')[0]:'')||(role==='dev'?'الأدمن':'مستخدم'));
 
   const {data:states,error:sErr}=await sb.from('app_state').select('id,data,version');
   if(sErr)throw sErr;
@@ -479,7 +499,11 @@ function renderLogin(errMsg=''){
     <img src="${LOGO}" alt="Petro Crose">
     <h2>تسجيل الدخول</h2>
     <p class="hint">بترو كروز للخدمات البترولية — متصل بـ Supabase</p>
-    <input id="em" type="email" autocomplete="username" placeholder="البريد الإلكتروني (Email)" style="direction:ltr;text-align:left">
+    <div style="display:flex;gap:8px;margin-bottom:12px">
+      <button type="button" id="lg_adm" style="flex:1;margin:0">دخول الأدمن</button>
+      <button type="button" id="lg_drv" class="g" style="flex:1;margin:0">تسجيل كسائق</button>
+    </div>
+    <input id="em" type="text" autocomplete="username" placeholder="البريد الإلكتروني (Email)" style="direction:ltr;text-align:left">
     <div class="pw-wrap">
       <input id="pw" type="password" autocomplete="current-password" placeholder="كلمة المرور (Password)">
       <button type="button" id="pw_clr" title="مسح الباسورد" aria-label="مسح">مسح</button>
@@ -502,6 +526,16 @@ function renderLogin(errMsg=''){
   </div></main>`;
 
   const emEl=$('#em'),pwEl=$('#pw');
+  let lgMode='admin';
+  const setLgMode=m=>{
+    lgMode=m;
+    $('#lg_adm').className=m==='admin'?'':'g';
+    $('#lg_drv').className=m==='driver'?'':'g';
+    emEl.placeholder=m==='driver'?'اسم المستخدم (User) أو الإيميل':'البريد الإلكتروني (Email)';
+    emEl.focus();
+  };
+  $('#lg_adm').onclick=()=>setLgMode('admin');
+  $('#lg_drv').onclick=()=>setLgMode('driver');
   $('#pw_clr').onclick=()=>{pwEl.value='';$('#e').textContent='';pwEl.focus()};
 
   $('#sb_save').onclick=()=>{
@@ -523,15 +557,16 @@ function renderLogin(errMsg=''){
       const det=app.querySelector('details');if(det)det.open=true;
       return $('#e').textContent='افتح إعدادات الربط تحت وحط الـ Anon Key الأول';
     }
-    const email=emEl.value.trim(),password=pwEl.value;
-    if(!email||!password)return $('#e').textContent='اكتب الإيميل والباسورد';
+    let email=emEl.value.trim();const password=pwEl.value;
+    if(!email||!password)return $('#e').textContent=lgMode==='driver'?'اكتب الـ User والباسورد':'اكتب الإيميل والباسورد';
+    if(lgMode==='driver'&&!email.includes('@'))email=email+'@petro.local';
     $('#go').disabled=true;$('#e').textContent='جاري تسجيل الدخول...';
     try{
       const {data,error}=await sb.auth.signInWithPassword({email,password});
       if(error)throw error;
       user=data.user;
       await loadAllData();
-      home();
+      if(role!=='dev'&&window.userProf&&window.userProf.allowed_car!=null){cur=window.userProf.allowed_car;car()}else home();
     }catch(ex){
       $('#go').disabled=false;
       $('#e').textContent=(ex&&/invalid login/i.test(ex.message||''))?'الإيميل أو الباسورد غلط — دوس "مسح" وجرّب تاني':(ex.message||'بيانات الدخول غلط');
@@ -563,7 +598,7 @@ function status(c,p){
 }
 const worst=c=>{const a=S.parts.map(p=>status(c,p)[0]);return['late','soon','no','ok'].find(x=>a.includes(x))||'no'};
 const plate=c=>`<span class="plate"><i>مصر EGYPT</i><b>${esc(c.plate||'ــــ')}</b></span>`;
-const head=()=>`<header><img src="${LOGO}" alt=""><h1>Petro Crose<br><small>متابعة صيانة العربيات</small></h1><div class="hmeta"><span class="pill">${role=='dev'?'أدمن':'موظف'}</span><button class="g" id="out">خروج</button></div></header><nav><div class="dd cars"><button id="nm">الصيانة ▾</button><div><button data-go="">كل العربيات</button>${S.cars.map((c,i)=>`<button data-go="${i}">${esc(c.name||'عربية '+(i+1))} ${esc(c.plate)}</button>`).join('')}</div></div><button id="nlic">الرخص وبيانات السواقين</button>${role=='dev'?'<button id="nb">المشتريات</button><button id="nu">الموردين</button><button id="na">سجل التعديلات</button><button id="ny">المرتبات</button><button id="nx">أسعار الموردين</button><button id="npr">الأسعار</button><button id="ng">مصاريف الجراج</button>':''}<div class="dd"><button>المخزون ▾</button><div>${role=='dev'?'<button id="sa">إضافة مخزون</button><button id="sn_btn">إضافة أصناف جديدة</button>':''}<button id="sc">المخزون الحالي</button></div></div>${cur!==null?'<button id="nb_back" class="g" style="background:#fff;color:var(--r);border:1.5px solid var(--r)">رجوع للعربيات</button>':''}${role=='dev'?'<button id="nadmin" style="margin-right:auto">Admin</button>':''}</nav>`;
+const head=()=>{const _c=window.can||(k=>role=='dev');const _up=window.userProf||{allowed_car:null};const _lbl=window.curUserLabel?window.curUserLabel():(role=='dev'?'أدمن':'سائق');const _carsList=_up.allowed_car!=null&&role!='dev'?[S.cars[_up.allowed_car]].map(c=>[c,_up.allowed_car]):S.cars.map((c,i)=>[c,i]);return`<header><img src="${LOGO}" alt=""><h1>Petro Crose<br><small>متابعة صيانة العربيات</small></h1><div class="hmeta"><span class="pill">${esc(_lbl)}</span><button class="g" id="out">خروج</button></div></header><nav><div class="dd cars"><button id="nm">الصيانة ▾</button><div>${role=='dev'||_up.allowed_car==null?'<button data-go="">كل العربيات</button>':''}${_carsList.map(([c,i])=>c?`<button data-go="${i}">${esc(c.name||'عربية '+(i+1))} ${esc(c.plate)}</button>`:'').join('')}</div></div>${_c('licenses')?'<button id="nlic">الرخص وبيانات السواقين</button>':''}${role=='dev'?'<button id="nb">المشتريات</button><button id="nu">الموردين</button><button id="na">سجل التعديلات</button><button id="ny">المرتبات</button><button id="nx">أسعار الموردين</button><button id="npr">الأسعار</button><button id="ng">مصاريف الجراج</button>':''}${_c('stock')?`<div class="dd"><button>المخزون ▾</button><div>${role=='dev'?'<button id="sa">إضافة مخزون</button><button id="sn_btn">إضافة أصناف جديدة</button>':''}<button id="sc">المخزون الحالي</button></div></div>`:''}${cur!==null&&(role=='dev'||_up.allowed_car==null)?'<button id="nb_back" class="g" style="background:#fff;color:var(--r);border:1.5px solid var(--r)">رجوع للعربيات</button>':''}${role=='dev'?'<button id="nadmin" style="margin-right:auto">Admin</button>':''}</nav>`;};
 
 function alerts(){
   const a=[];
@@ -775,7 +810,7 @@ function summary(){
   const z=s=>s.replace(/\s/g,'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[أإآ]/g,'ا');
   $('#q').oninput=e=>app.querySelectorAll('.car').forEach(b=>b.parentElement.hidden=!z(b.textContent).includes(z(e.target.value)));
 }
-const lg=t=>{if(role!=='dev')return;(S.audit||=[]).unshift({d:new Date().toLocaleString('en-GB'),u:'الأدمن',t});S.audit.length=Math.min(S.audit.length,500)};
+const lg=t=>{const uName=(window.curUserLabel?window.curUserLabel():(role==='dev'?'الأدمن':'مستخدم'));(S.audit||=[]).unshift({d:new Date().toLocaleString('en-GB'),u:uName,t});S.audit.length=Math.min(S.audit.length,500)};
 const tbl=(H,rows)=>`<table><tr>${H.map(x=>`<th>${x}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</table>`;
 function page(html){cur=-1;app.innerHTML=head()+`<main>${html}</main>`;nav()}
 const kb=a=>`<details class="km"><summary aria-label="خيارات">⋮</summary><button ${a}>مسح</button></details>`;
@@ -1443,7 +1478,7 @@ const nav=()=>{
   notify();$('#out').onclick=logout;
   app.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{if(b.dataset.go==='')return home();cur=+b.dataset.go;frame=0;S.tab=0;car()});
   if(role=='dev'){$('#nb').onclick=()=>shop();$('#nu').onclick=suppliers;$('#na').onclick=audit;$('#ny').onclick=()=>payroll();$('#nx').onclick=prices;$('#npr').onclick=()=>pricingPage();$('#ng').onclick=()=>garage();$('#nadmin').onclick=adminPage}
-  if($('#nlic'))$('#nlic').onclick=()=>licensesPage();$('#sc').onclick=()=>stock(false);if($('#sa'))$('#sa').onclick=()=>stock(true);if($('#sn_btn'))$('#sn_btn').onclick=()=>newPartsPage();if($('#nb_back'))$('#nb_back').onclick=home
+  if($('#nlic'))$('#nlic').onclick=()=>licensesPage();if($('#sc'))$('#sc').onclick=()=>stock(false);if($('#sa'))if($('#sa'))$('#sa').onclick=()=>stock(true);if($('#sn_btn'))$('#sn_btn').onclick=()=>newPartsPage();if($('#nb_back'))$('#nb_back').onclick=home
 };
 function stock(add){
   if(add&&role!='dev')return;S.moves||=[];const qty=id=>S.moves.filter(m=>m.id==id).reduce((t,m)=>t+m.q,0);
@@ -1693,6 +1728,41 @@ function adminPage(){
     else toast('خطأ السيرفر: '+r.err,'err');
   };
   $('#ap_reset_sent').onclick=()=>{setLocalSent([]);S.sent=[];save('private');notify();toast('هيبعت كل التنبيهات النشطة من تاني','ok')};
+  // ====== إدارة السواقين والـ Users والصلاحيات ======
+  $('main').insertAdjacentHTML('beforeend',`<div class="box" id="usr_mgr" style="margin-top:16px"><h2>👥 إدارة السواقين والـ Users (الصلاحيات)</h2><p style="margin:0 0 10px;color:var(--m);font-size:13px">أضف أي حساب جديد من <b>Supabase → Authentication → Users → Add user</b>، وبعدها دوس <b>تحديث القائمة</b> وحدّد اسمه والعربية والصلاحيات اللي تظهرله.</p><button type="button" id="um_load" style="background:#1d2229">تحديث قائمة الـ Users</button><div id="um_list" style="margin-top:12px"></div></div>`);
+  const loadUsersMgr=async()=>{
+    const box=$('#um_list');if(!box)return;
+    box.innerHTML='<small style="color:var(--m)">جاري تحميل المستخدمين...</small>';
+    const {data,error}=await sb.from('profiles').select('user_id,role,display_name,allowed_car,perms');
+    if(error){box.innerHTML=`<small class="err">نفّذ كود SQL في Supabase الأول لإضافة أعمدة display_name و allowed_car و perms (${esc(error.message)})</small>`;return}
+    const rows=(data||[]).filter(u=>u.role!=='dev');
+    if(!rows.length){box.innerHTML='<small style="color:var(--m)">مفيش سواقين أو موظفين مسجلين لسه. أضف حساب من Supabase أولاً.</small>';return}
+    const pList=window.USER_PERMS||[['odo','تصوير العداد وتحديثه'],['next_maint','رؤية الصيانة الجاية'],['maint_add','إضافة صيانة'],['licenses','رؤية الرخص وبيانات السواقين'],['stock','رؤية المخزون الحالي']];
+    box.innerHTML=rows.map(u=>{
+      const up=Array.isArray(u.perms)?u.perms:[];
+      return`<div style="border:1.5px solid #e2e8f0;border-radius:12px;padding:12px;margin-bottom:10px;background:#f8fafc" data-uid="${esc(u.user_id)}">
+        <div class="row" style="margin-bottom:8px">
+          <label style="flex:1;min-width:150px">الاسم الظاهر <input class="um-name" value="${esc(u.display_name||'')}" placeholder="مثلاً: عبد الظاهر" style="width:100%"></label>
+          <label style="flex:1;min-width:150px">العربية المسموحة <select class="um-car" style="width:100%"><option value="">كل العربيات</option>${S.cars.map((cc,idx)=>`<option value="${idx}" ${u.allowed_car===idx?'selected':''}>${esc(cc.name||'عربية '+(idx+1))} ${cc.plate?'('+esc(cc.plate)+')':''}</option>`).join('')}</select></label>
+        </div>
+        <div class="tech-picks" style="margin-bottom:10px">${pList.map(([k,lbl])=>`<label class="tech-chip"><input type="checkbox" class="um-perm" value="${k}" ${up.includes(k)?'checked':''}> ${lbl}</label>`).join('')}</div>
+        <button type="button" class="um-save" style="background:#059669;padding:8px 16px">حفظ صلاحيات اليوزر</button>
+      </div>`;
+    }).join('');
+    box.querySelectorAll('.um-save').forEach(btn=>btn.onclick=async()=>{
+      const card=btn.closest('[data-uid]');
+      const uid=card.dataset.uid;
+      const display_name=card.querySelector('.um-name').value.trim();
+      const cv=card.querySelector('.um-car').value;
+      const allowed_car=cv===''?null:parseInt(cv,10);
+      const perms=[...card.querySelectorAll('.um-perm:checked')].map(el=>el.value);
+      const {error:uErr}=await sb.from('profiles').update({display_name,allowed_car,perms}).eq('user_id',uid);
+      if(uErr)return toast('فشل الحفظ: '+uErr.message,'err');
+      toast('اتحفظت صلاحيات '+(display_name||'اليوزر')+' ✓','ok');
+    });
+  };
+  $('#um_load').onclick=loadUsersMgr;
+  loadUsersMgr();
 }
 
 const DEFAULT_CAR_IMGS=[
@@ -1835,7 +1905,57 @@ function licensesPage(filter=''){
       toast('بدأ تنزيل الصورة','ok');
     }
   });
-  if(!dev)return;
+  if(!dev){
+    const _c=window.can||(()=>false);
+    const mainEl=$('main');
+    if(_c('odo')&&mainEl){
+      mainEl.insertAdjacentHTML('beforeend',`<div class="box" id="drv_odo"><h2>📸 صور العداد (تحديث تلقائي)</h2><p style="margin:0 0 8px;color:var(--m);font-size:13px">صوّر عداد العربية بوضوح والتطبيق هيقرا الأرقام ويحدّث العداد الحالي ويبعت إشعار للأدمن.</p><div class="odo-actions"><button type="button" class="odo-cam-btn" id="d_odo_cam">📷 صوّر العداد بالكاميرا</button><button type="button" class="odo-gal-btn" id="d_odo_gal_btn">🖼 اختيار من المعرض</button><input type="file" id="d_odo_file" accept="image/*" capture="environment" style="display:none"><input type="file" id="d_odo_gal" accept="image/*" style="display:none"></div><img id="d_odo_img" class="odo-preview" alt="صورة العداد"><div id="d_odo_st" class="odo-status"></div><div class="odo-res"><label style="flex:1;min-width:160px">العداد الحالي (كم) <input id="d_odo_val" type="number" min="0" value="${c.km!==''&&c.km!=null?c.km:''}" style="width:100%;font-size:18px;font-weight:800"></label><button type="button" id="d_odo_save" style="background:#059669">حفظ وتحديث العداد</button></div></div>`);
+      const setSt=(txt,cls='')=>{const el=$('#d_odo_st');if(el){el.style.display='block';el.className='odo-status'+(cls?' '+cls:'');el.textContent=txt}};
+      const loadT=()=>new Promise((res,rej)=>{if(window.Tesseract)return res(window.Tesseract);const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';sc.onload=()=>res(window.Tesseract);sc.onerror=()=>rej(new Error('تعذّر تحميل قارئ الأرقام'));document.head.appendChild(sc)});
+      const applyDrvKm=async num=>{
+        c.km=num;
+        const uLbl=window.curUserLabel?window.curUserLabel():'سائق';
+        lg((c.plate||c.name)+': تصوير العداد = '+num.toLocaleString()+' كم');
+        save('both');
+        if(typeof sendRemotePush==='function')sendRemotePush('تحديث عداد — Petro Crose',`${uLbl} صوّر عداد ${c.name||('عربية '+(cur+1))} (${c.plate||'-'}) — العداد الحالي بقى ${num.toLocaleString()} كم`,true);
+        toast(`اتحدّث العداد: ${num.toLocaleString()} كم ✓`,'ok');
+        car();
+      };
+      const readDrv=async file=>{
+        if(!file)return;
+        const url=URL.createObjectURL(file);$('#d_odo_img').src=url;$('#d_odo_img').style.display='block';
+        setSt('جاري قراءة أرقام العداد...');
+        try{
+          const T=await loadT();
+          const bmp=await new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=()=>rej(new Error('تعذّر فتح الصورة'));im.src=url});
+          const sc=Math.min(1,1200/Math.max(1,bmp.width)),cv=document.createElement('canvas');
+          cv.width=Math.round(bmp.width*sc);cv.height=Math.round(bmp.height*sc);
+          const cx=cv.getContext('2d');cx.drawImage(bmp,0,0,cv.width,cv.height);
+          const id=cx.getImageData(0,0,cv.width,cv.height),d=id.data;
+          let sum=0;for(let i=0;i<d.length;i+=4)sum+=0.299*d[i]+0.587*d[i+1]+0.114*d[i+2];
+          const darkBg=sum/(d.length/4)<110;
+          for(let i=0;i<d.length;i+=4){let g=0.299*d[i]+0.587*d[i+1]+0.114*d[i+2];if(darkBg)g=255-g;const v=g>145?255:(g<85?0:g);d[i]=d[i+1]=d[i+2]=v}
+          cx.putImageData(id,0,0);
+          const {data}=await T.recognize(cv,'eng',{tessedit_char_whitelist:'0123456789'});
+          const ms=((data&&data.text)||'').match(/\d{4,7}/g)||[];
+          const nums=ms.map(s=>parseInt(s,10)).filter(n=>n>0&&n<9999999);
+          if(!nums.length){setSt('ما قدرتش أقرا أرقام واضحة — جرّب صورة أوضح أو اكتب الرقم يدوي.','err');return}
+          const curKm=c.km!==''&&c.km!=null?+c.km:0;
+          const best=nums.find(n=>curKm>0&&n>=curKm&&n-curKm<=5000)||nums.sort((a,b)=>String(b).length-String(a).length)[0];
+          $('#d_odo_val').value=best;
+          if(curKm===0||(best>=curKm&&best-curKm<=3000)){await applyDrvKm(best)}
+          else{setSt(`اتقرا ${best.toLocaleString()} كم (الحالي ${curKm.toLocaleString()} كم). لو صح اضغط حفظ وتحديث.`,'warn')}
+        }catch(ex){setSt('خطأ في قراءة الصورة: '+(ex.message||''),'err')}
+      };
+      $('#d_odo_cam').onclick=()=>$('#d_odo_file').click();
+      $('#d_odo_gal_btn').onclick=()=>$('#d_odo_gal').click();
+      $('#d_odo_file').onchange=e=>readDrv(e.target.files[0]);
+      $('#d_odo_gal').onchange=e=>readDrv(e.target.files[0]);
+      $('#d_odo_save').onclick=async()=>{const v=$('#d_odo_val').value;if(v===''||isNaN(+v)||+v<0)return toast('اكتب رقم صحيح','err');await applyDrvKm(Math.round(+v))};
+    }
+    if(!_c('next_maint')){const oldEl=$('#old');if(oldEl)oldEl.style.display='none'}
+    return;
+  }
   app.querySelectorAll('[data-li]').forEach(inp=>inp.onchange=()=>{
     const ci=+inp.dataset.li,k=inp.dataset.lk;
     S.cars[ci][k]=inp.value;
@@ -2060,6 +2180,10 @@ function car(){
     const odoInp=$('#odo_val');if(odoInp)odoInp.value=num;
     lg((c.plate||c.name)+': '+srcLabel+' = '+num.toLocaleString()+' كم');
     save('both');
+    if(role!=='dev'&&typeof sendRemotePush==='function'){
+      const uLbl=window.curUserLabel?window.curUserLabel():'سائق';
+      sendRemotePush('تحديث عداد — Petro Crose',`${uLbl} صوّر عداد ${c.name||('عربية '+(cur+1))} (${c.plate||'-'}) — العداد الحالي بقى ${num.toLocaleString()} كم`,true);
+    }
     toast(`اتحدّث العداد الحالي: ${num.toLocaleString()} كم ✓`,'ok');
   };
   const readOdoFile=async file=>{
