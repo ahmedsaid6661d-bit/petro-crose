@@ -49,11 +49,11 @@ nav{display:flex;gap:8px;padding:8px 28px;background:#fff;position:relative;z-in
 .doc-menu-wrap.open .doc-menu{display:block}
 .doc-menu button{display:block;width:100%;text-align:right;background:#fff;color:#1d2229;border:none;border-radius:7px;padding:8px 10px;font-size:12.5px;font-weight:700;cursor:pointer;margin:0}
 .doc-menu button:hover{background:#f1f5f9}
-.veh-box{background:#f8fafc;border:1.5px solid #cbd5e1;border-right:5px solid #1d2229;border-radius:10px;padding:10px 14px;margin:0 0 14px}
-.veh-box-title{font-size:12px;font-weight:800;color:#b5121f;margin-bottom:6px}
-.veh-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
-.veh-item b{display:block;font-size:10.5px;color:#64748b;margin-bottom:1px}
-.veh-item span{font-size:13.5px;font-weight:800;color:#0f172a}
+.veh-box{background:#f8fafc;border:1.5px solid #cbd5e1;border-right:5px solid #1d2229;border-radius:10px;padding:12px 16px;margin:16px 0 18px}
+.veh-box-title{font-size:13px;font-weight:800;color:#b5121f;margin-bottom:10px}
+.veh-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
+.veh-item b{display:block;font-size:11.5px;color:#64748b;margin-bottom:3px}
+.veh-item span{font-size:14.5px;font-weight:800;color:#0f172a}
 .plate-mini{display:inline-block;border:1.5px solid #1d2229;border-radius:6px;padding:1px 9px;background:#fff;font-weight:800;font-size:13px}
 .car-inv-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px;margin:0 0 14px;font-size:13px}
 .car-inv-meta div strong{display:block;color:#64748b;font-size:11px;font-weight:700;margin-bottom:2px}
@@ -825,10 +825,11 @@ function makePdf(scaleOverride=1.5){
 
     // Structured meta pills
     const cut=title.indexOf(' ('),main=cut<0?title:title.slice(0,cut),range=cut<0?'':title.slice(cut+2,title.lastIndexOf(')')>cut?title.lastIndexOf(')'):undefined);
+    const hasVeh=Boolean(curInvSig&&curInvSig.vehInfo);
     const pills=[
       ['نوع الفاتورة',main],
       ['تاريخ الإصدار',dmy(today())],
-      ['الفترة',range||'كاملة']
+      [hasVeh?'تاريخ الصيانة':'الفترة',range||'كاملة']
     ];
     const pw=(1128-24)/3;
     pills.forEach(([k,val],idx)=>{
@@ -840,25 +841,24 @@ function makePdf(scaleOverride=1.5){
     });
 
     // Optional vehicle info strip (معلومات السيارة)
-    const hasVeh=Boolean(curInvSig&&curInvSig.vehInfo);
     if(hasVeh){
       const vi=curInvSig.vehInfo;
-      x.fillStyle='#f8fafc';rrect(x,56,356,1128,82,12);x.fill();
+      x.fillStyle='#f8fafc';rrect(x,56,368,1128,108,12);x.fill();
       x.strokeStyle='#cbd5e1';x.lineWidth=1.6;x.stroke();
-      boxf(DARK,1176,356,8,82);
-      tx('معلومات السيارة',1158,376,16,RED,'right',true,220);
+      boxf(DARK,1176,368,8,108);
+      tx('معلومات السيارة',1158,392,18,RED,'right',true,240);
       const kmTxt=(vi.km!==''&&vi.km!=null)?(+vi.km).toLocaleString()+' كم':'-';
       const vcols=[['السائق',vi.driver||'-'],['العربية (حروف وأرقام)',vi.plate||'-'],['العداد وقت الصيانة',kmTxt]];
       const vw=1100/3;
       vcols.forEach(([lbl,val],idx)=>{
         const vx=1158-idx*vw;
-        tx(lbl,vx,399,15,'#64748b','right',true,vw-24);
-        tx(String(val),vx,423,21,'#0f172a','right',true,vw-24);
+        tx(lbl,vx,425,16,'#64748b','right',true,vw-24);
+        tx(String(val),vx,456,23,'#0f172a','right',true,vw-24);
       });
     }
     // Modern table
     const part=body.slice(s,s+perPage),last=s+perPage>=body.length,tw=1128,w=tw/hd.length;
-    const tTop=hasVeh?456:378,rowH=60;
+    const tTop=hasVeh?500:378,rowH=60;
     x.fillStyle=DARK;rrect(x,56,tTop,tw,rowH,12);x.fill();
     hd.forEach((t,i)=>{
       const left=1184-(i+1)*w;
@@ -1054,7 +1054,7 @@ function invoice(title,table,back,sigOpts=null){
       <div class="inv-pills">
         <div class="inv-pill"><b>نوع الفاتورة</b><span class="inv-doc-title">${esc(main)}</span></div>
         <div class="inv-pill"><b>تاريخ الإصدار</b>${dmy(today())}</div>
-        <div class="inv-pill"><b>الفترة</b>${esc(range||'كاملة')}</div>
+        <div class="inv-pill"><b>${sigOpts&&sigOpts.vehInfo?'تاريخ الصيانة':'الفترة'}</b>${esc(range||'كاملة')}</div>
       </div>
       <h2 style="display:none">${esc(title)}</h2>
       ${sigOpts&&sigOpts.vehInfo?`<div class="veh-box"><div class="veh-box-title">معلومات السيارة</div><div class="veh-grid"><div class="veh-item"><b>السائق</b><span>${esc(sigOpts.vehInfo.driver||'-')}</span></div><div class="veh-item"><b>العربية (حروف وأرقام)</b><span class="plate-mini">${esc(sigOpts.vehInfo.plate||'-')}</span></div><div class="veh-item"><b>العداد وقت الصيانة</b><span>${sigOpts.vehInfo.km!==''&&sigOpts.vehInfo.km!=null?(+sigOpts.vehInfo.km).toLocaleString()+' كم':'-'}</span></div></div></div>`:''}
