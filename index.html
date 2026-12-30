@@ -44,7 +44,7 @@ nav{display:flex;gap:8px;padding:8px 28px;background:#fff;position:relative;z-in
 .doc-img-slot{flex:1;min-width:105px;border:1px dashed #cbd5e1;border-radius:8px;padding:6px;background:#fff;text-align:center;font-size:12px}
 .doc-img-slot img{max-width:100%;max-height:90px;border-radius:6px;display:block;margin:4px auto;cursor:pointer;object-fit:cover}
 .box{background:var(--w);border-radius:14px;padding:18px;margin-bottom:18px;overflow-x:auto;box-shadow:0 2px 10px #1d22290d}table{width:100%;border-collapse:collapse}td,th{padding:9px;border-bottom:1px solid #e3e6ea;text-align:right}
-.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.tag{padding:2px 10px;border-radius:20px;color:#fff;background:#268a57;font-size:13px}.tag.soon{background:#b87a00}.tag.late{background:var(--r)}.tag.no{background:var(--m)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.tag{display:inline-block;white-space:nowrap;padding:2px 10px;border-radius:20px;color:#fff;background:#268a57;font-size:13px}.tag.soon{background:#b87a00}.tag.late{background:var(--r)}.tag.no{background:var(--m)}
 .box.login{max-width:410px;margin:6vh auto;display:grid;gap:12px;text-align:center}.login img{width:190px;max-width:100%;height:auto;margin:auto}.login small.err{color:var(--r);font-weight:700;min-height:18px}.login details{text-align:right;background:#f7f8f9;border:1px solid #dde0e5;border-radius:10px;padding:10px}.login details input{width:100%;margin-top:6px;direction:ltr;text-align:left}.login .hint{font-size:12px;color:var(--m);line-height:1.5;margin:0}.pw-wrap{display:flex;gap:6px;align-items:center}.pw-wrap input{flex:1}.pw-wrap button{padding:8px 10px;background:#e9ebee;color:var(--i);font-size:14px;flex:none}
 nav{flex-wrap:wrap}header{flex-wrap:wrap}.ph{overflow:hidden}.ph img{height:160px}.grid,.grid>*{min-width:0}main,.box{max-width:100%}.box.login{max-width:410px;width:100%}input,select{max-width:100%}
 @media(max-width:600px){header,main,nav{padding-left:12px;padding-right:12px}header img{height:44px}header h1{font-size:17px}nav button{padding:7px 10px;font-size:14px}.grid{grid-template-columns:1fr}.dd>div{right:auto;left:0}.row label{width:100%}}
@@ -882,6 +882,7 @@ function beautifyInvTable(rawHtml){
   rows.slice(1).forEach(r=>{
     const totVal=iTot>=0?parseFloat(String(r.cells[iTot]?.textContent||'').replace(/[^\d.-]/g,'')):NaN;
     [...r.cells].forEach((cell,i)=>{
+      if(cell.querySelector('.stk-low,.t-paid,.t-qty'))return;
       const h=hdrs[i]||'',txt=cell.textContent.trim();
       if(!txt||txt==='-')return;
       if(h.includes('تاريخ')||/^\d{2}\/\d{2}\/\d{4}$/.test(txt)){
