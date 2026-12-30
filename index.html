@@ -770,8 +770,9 @@ function makePdf(scaleOverride=1.5){
     const hasRS=cells[0]&&cells[0].hasAttribute('rowspan');
     if(hasRS){
       const sp=+(cells[0].getAttribute('rowspan')||1);
-      const t0=cells[0].innerText.trim();
-      rowMeta.push({type:'start',span:sp,txt:t0});
+      const d1=(cells[0].getAttribute('data-dtxt')||'').trim();
+      const d2=(cells[0].getAttribute('data-dcnt')||'').trim();
+      rowMeta.push({type:'start',span:sp,d1,d2,txt:cells[0].innerText.trim()});
       return cells.map(c=>c.textContent.trim());
     }
     if(cells.length===hdTmp.length-1){
@@ -849,7 +850,7 @@ function makePdf(scaleOverride=1.5){
       r.forEach((t,i)=>{
         if(i===0&&(rm.type==='start'||rm.type==='cont'))return;
         const left=1184-(i+1)*w,cx=left+w/2,cy=y+rowH/2+1,s=String(t??''),hName=hd[i]||'';
-        const fz=hd.length>7?17:hd.length>5?19:22;
+        const fz=hd.length>7?18:hd.length>5?20:23;
         if((hName.includes('عدد')||hName.includes('كمية'))&&s&&s!=='-'){
           const pw2=Math.min(w-18,Math.max(82,s.length*11+28));
           x.fillStyle='#f1f5f9';rrect(x,cx-pw2/2,cy-18,pw2,36,18);x.fill();
@@ -864,10 +865,12 @@ function makePdf(scaleOverride=1.5){
           tx(s,cx,cy,fz-1,fg,'center',true,pw2-12);
         }else if(hName.includes('تاريخ')){
           tx(s,cx,cy,fz-2,'#64748b','center',true,w-12);
-        }else if(hName.includes('بيان')||hName.includes('صنف')||hName.includes('إجمالي')){
-          tx(s,cx,cy,fz,'#0f172a','center',true,w-12);
+        }else if(hName.includes('بيان')||hName.includes('صنف')||hName.includes('قطعة')||hName.includes('إجمالي')){
+          tx(s,cx,cy,fz,'#0f172a','center',true,w-10);
+        }else if(hName.includes('فني')){
+          tx(s,cx,cy,fz,'#1d2229','center',true,w-10);
         }else{
-          tx(s,cx,cy,fz,'#334155','center',false,w-12);
+          tx(s,cx,cy,fz,'#1d2229','center',true,w-10);
         }
       });
     });
@@ -880,12 +883,17 @@ function makePdf(scaleOverride=1.5){
       x.strokeStyle='#cbd5e1';x.lineWidth=2;
       x.beginPath();x.moveTo(left,y);x.lineTo(left,y+bh);x.stroke();
       x.beginPath();x.moveTo(left,y+bh);x.lineTo(1184,y+bh);x.stroke();
-      const lines=String(rm.txt||'').split('\n').map(z=>z.trim()).filter(Boolean);
-      if(lines.length>=2){
-        tx(lines[0],cx,y+bh/2-12,18,'#1d2229','center',true,w-12);
-        tx(lines[1],cx,y+bh/2+14,15,'#b5121f','center',true,w-12);
+      if(rm.d1){
+        tx(rm.d1,cx,y+bh/2-13,20,'#0f172a','center',true,w-10);
+        if(rm.d2)tx(rm.d2,cx,y+bh/2+15,17,'#b5121f','center',true,w-10);
       }else{
-        tx(rm.txt||'-',cx,y+bh/2,18,'#1d2229','center',true,w-12);
+        const lines=String(rm.txt||'').split('\n').map(z=>z.trim()).filter(Boolean);
+        if(lines.length>=2){
+          tx(lines[0],cx,y+bh/2-13,20,'#0f172a','center',true,w-10);
+          tx(lines[1],cx,y+bh/2+15,17,'#b5121f','center',true,w-10);
+        }else{
+          tx(rm.txt||'-',cx,y+bh/2,20,'#0f172a','center',true,w-10);
+        }
       }
     });
 
@@ -1195,7 +1203,7 @@ function buildMaintDayTable(list){
       const pt=S.parts.find(p=>p.id==x.id);
       const nextKm=(x.km!==''&&x.km!=null&&pt&&+pt.km>0)?(+x.km+(+pt.km)).toLocaleString()+' كم':'-';
       const techs=(Array.isArray(x.techs)&&x.techs.length)?x.techs.join('، '):'-';
-      const dateTd=idx===0?`<td class="date-merge" rowspan="${items.length}" data-rspan="${items.length}">${esc(dLbl)}<br><small style="color:#b5121f">${items.length} صيانة</small></td>`:'';
+      const dateTd=idx===0?`<td class="date-merge" rowspan="${items.length}" data-rspan="${items.length}" data-dtxt="${esc(dLbl)}" data-dcnt="${items.length} صيانة">${esc(dLbl)}<br><small style="color:#b5121f">${items.length} صيانة</small></td>`:'';
       return `<tr${idx===0?` data-dgrp="${esc(dLbl)}" data-dspan="${items.length}"`:' data-dcont="1"'}>${dateTd}<td><strong>${esc(x.n||'-')}</strong></td><td>${x.qty?`<span class="t-qty">${fmtQty(x.qty,pt||x.n)}</span>`:'-'}</td><td>${x.km!==''&&x.km!=null?(+x.km).toLocaleString():'-'}</td><td>${nextKm}</td><td>${esc(techs)}</td><td>${x.cost?x.cost+' ج':'-'}</td></tr>`;
     }).join('');
   }).join('');
