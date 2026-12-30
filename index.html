@@ -1461,7 +1461,7 @@ function stock(add){
         return `<tr><td>${esc(p.n)}</td><td>${low?`<span class="stk-low" style="color:#b5121f;background:#fee2e2">${q}</span>`:q}</td><td>${p.min>0?p.min:'-'}</td><td>${esc(unitOf(p))}</td><td>${low?'<span class="t-paid due">قليل</span>':'<span class="t-paid ok">تمام</span>'}</td></tr>`;
       }).join('');
       const lowCnt=S.parts.filter(p=>p.min>0&&qty(p.id)<=p.min).length;
-      invoice('تقرير المخزون الحالي',`<table><tr>${H.map(h=>`<th>${h}</th>`).join('')}</tr>${trows}</table><h3>${S.parts.length} صنف${lowCnt?` (${lowCnt} منخفض باللون الأحمر)`:''}</h3>`,()=>stock(false));
+      invoice('تقرير المخزون الحالي',`<table><tr>${H.map(h=>`<th>${h}</th>`).join('')}</tr>${trows}</table>`,()=>stock(false));
     };
   }
   if(add){
