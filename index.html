@@ -27,7 +27,16 @@ nav{display:flex;gap:8px;padding:8px 28px;background:#fff;position:relative;z-in
 .maint-tbl tr:last-child td{border-bottom:none}
 .doc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-top:10px}
 .doc-card{border:1px solid #e2e8f0;border-radius:12px;padding:10px;background:#f8fafc}
-.doc-card-h{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px;font-weight:800;font-size:13.5px}
+.doc-card-h{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px;font-weight:800;font-size:13.5px;position:relative}
+.doc-menu-wrap{position:relative;display:inline-flex;align-items:center}
+.doc-dots{background:#fff;color:#1d2229;border:1px solid #cbd5e1;border-radius:8px;width:28px;height:28px;padding:0;font-size:17px;line-height:1;font-weight:900;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+.doc-menu{display:none;position:absolute;top:32px;left:0;min-width:185px;background:#fff;border:1px solid #e2e8f0;border-radius:10px;box-shadow:0 8px 24px rgba(15,23,42,.15);padding:5px;z-index:40}
+.doc-menu-wrap.open .doc-menu{display:block}
+.doc-menu button{display:block;width:100%;text-align:right;background:#fff;color:#1d2229;border:none;border-radius:7px;padding:8px 10px;font-size:12.5px;font-weight:700;cursor:pointer;margin:0}
+.doc-menu button:hover{background:#f1f5f9}
+.car-inv-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px;margin:0 0 14px;font-size:13px}
+.car-inv-meta div strong{display:block;color:#64748b;font-size:11px;font-weight:700;margin-bottom:2px}
+.car-inv-meta div span{color:#0f172a;font-weight:800}
 .doc-imgs{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 .doc-img-slot{flex:1;min-width:105px;border:1px dashed #cbd5e1;border-radius:8px;padding:6px;background:#fff;text-align:center;font-size:12px}
 .doc-img-slot img{max-width:100%;max-height:90px;border-radius:6px;display:block;margin:4px auto;cursor:pointer;object-fit:cover}
@@ -1088,9 +1097,16 @@ function carPrint(c){
       x.note||'-'
     ]);
     const tot=list.reduce((t,x)=>t+(+x.cost||0),0);
-    const title=`ملف وصيانة ${c.name||'عربية '+(cur+1)}${c.plate?' — '+c.plate:''}`;
-    const body=(rows.length?tbl(H,rows):'<p>مفيش صيانات مسجلة</p>')+`<h3>الإجمالي: ${tot}</h3>`;
-    invoice(title,body,()=>car());
+    const carLabel=c.name||'عربية '+(cur+1);
+    const meta=`<div class="car-inv-meta">
+      <div><strong>العربية</strong><span>${esc(carLabel)}</span></div>
+      <div><strong>رقم اللوحة</strong><span>${esc(c.plate||'-')}</span></div>
+      <div><strong>العداد الحالي</strong><span>${c.km!==''&&c.km!=null?(+c.km).toLocaleString()+' كم':'-'}</span></div>
+      <div><strong>الحالة</strong><span>${esc(c.off||'شغالة')}</span></div>
+      <div><strong>عدد الصيانات</strong><span>${list.length} صيانة</span></div>
+    </div>`;
+    const body=meta+(rows.length?tbl(H,rows):'<p>مفيش صيانات مسجلة</p>')+`<h3>إجمالي تكلفة الصيانة: ${tot.toLocaleString()} ج</h3>`;
+    invoice('سجل صيانة العربية',body,()=>car());
   };
 }
 const next10=d=>{let[y,m]=d.split('-').map(Number);if(++m>12){m=1;y++}return`${y}-${String(m).padStart(2,'0')}-10`};
@@ -1156,7 +1172,7 @@ function garage(from='',to=''){
   $('#gi').onclick=()=>{if(!rows.length)return toast('مفيش مصاريف في الفترة دي','err');invoice('فاتورة مصاريف الجراج'+(from||to?` (من ${dmy(from)} إلى ${dmy(to)})`:''),tbl(H,rows)+`<h3>الإجمالي: ${tot}</h3>`,()=>garage(from,to))};
   app.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{lg('مسح مصروف جراج: '+S.garage.splice(b.dataset.x,1)[0].text);save('private');garage(from,to)})
 }
-document.onclick=e=>{const d=e.target.closest&&e.target.closest('.dd'),btn=e.target.closest&&e.target.closest('.dd>button');document.querySelectorAll('.dd').forEach(x=>x.classList.toggle('open',!!btn&&x===d&&!x.classList.contains('open')))};
+document.onclick=e=>{const d=e.target.closest&&e.target.closest('.dd'),btn=e.target.closest&&e.target.closest('.dd>button');document.querySelectorAll('.dd').forEach(x=>x.classList.toggle('open',!!btn&&x===d&&!x.classList.contains('open')));if(!(e.target.closest&&e.target.closest('.doc-menu-wrap')))document.querySelectorAll('.doc-menu-wrap.open').forEach(w=>w.classList.remove('open'))};
 const NOTIF_STORE_KEY='pc_notif_sent_v1';
 const getLocalSent=()=>{try{const v=JSON.parse(localStorage.getItem(NOTIF_STORE_KEY)||'[]');return Array.isArray(v)?v:[]}catch(e){return []}};
 const setLocalSent=arr=>{try{localStorage.setItem(NOTIF_STORE_KEY,JSON.stringify(arr))}catch(e){}};
@@ -1533,7 +1549,12 @@ function licensesPage(filter=''){
           const [cls,st]=docStatus(c[k]);
           const imgs=c.docImgs[k]||{};
           return `<div class="doc-card">
-            <div class="doc-card-h"><span>${title}</span><span class="tag ${cls}">${st}</span></div>
+            ${(()=>{
+            const dlLabel=k==='ins'?'التأمين':k==='med'?'الكشف الطبي':title;
+            const hasF=!!imgs.front,hasB=!!imgs.back;
+            const menuBtn=(hasF||hasB)?`<div class="doc-menu-wrap"><button type="button" class="doc-dots" aria-label="خيارات">⋮</button><div class="doc-menu">${hasF?`<button type="button" data-doc-dl="${i}|${k}|front">تنزيل ${dlLabel} (وش)</button>`:''}${hasB?`<button type="button" data-doc-dl="${i}|${k}|back">تنزيل ${dlLabel} (ضهر)</button>`:''}${hasF&&hasB?`<button type="button" data-doc-dl="${i}|${k}|both">تنزيل الوش والضهر</button>`:''}</div></div>`:'';
+            return `<div class="doc-card-h"><span>${title}</span><div style="display:flex;align-items:center;gap:6px"><span class="tag ${cls}">${st}</span>${menuBtn}</div></div>`;
+          })()}
             ${dev?`<label style="font-size:12px">تاريخ الانتهاء <input type="date" data-li="${i}" data-lk="${k}" value="${esc(c[k]||'')}"></label>`:`<div style="font-size:12px">تاريخ الانتهاء: <strong>${c[k]?dmy(c[k]):'-'}</strong></div>`}
             <div class="doc-imgs">
               ${['front','back'].map(side=>{
@@ -1560,6 +1581,41 @@ function licensesPage(filter=''){
   app.querySelectorAll('img[data-doc-src]').forEach(async img=>{
     const u=await resolveImgUrl(img.dataset.docSrc);
     if(u&&img.isConnected){img.src=u;img.onclick=()=>open(u,'_blank')}
+  });
+  app.querySelectorAll('.doc-dots').forEach(btn=>btn.onclick=e=>{
+    e.stopPropagation();
+    const wrap=btn.closest('.doc-menu-wrap');
+    const isOpen=wrap.classList.contains('open');
+    app.querySelectorAll('.doc-menu-wrap.open').forEach(w=>w.classList.remove('open'));
+    if(!isOpen)wrap.classList.add('open');
+  });
+  const dlOne=async(raw,fname)=>{
+    const u=await resolveImgUrl(raw);
+    if(!u)return toast('تعذّر جلب الصورة','err');
+    try{
+      const resp=await fetch(u);
+      const blob=await resp.blob();
+      const url=URL.createObjectURL(blob);
+      const a=document.createElement('a');
+      a.href=url;a.download=fname;
+      document.body.appendChild(a);a.click();a.remove();
+      setTimeout(()=>URL.revokeObjectURL(url),4000);
+    }catch(e){open(u,'_blank')}
+  };
+  app.querySelectorAll('[data-doc-dl]').forEach(btn=>btn.onclick=async e=>{
+    e.stopPropagation();
+    app.querySelectorAll('.doc-menu-wrap.open').forEach(w=>w.classList.remove('open'));
+    const [ci,k,side]=btn.dataset.docDl.split('|');
+    const c=S.cars[+ci],imgs=(c.docImgs&&c.docImgs[k])||{};
+    const base=`${(c.plate||c.name||'car-'+ci).replace(/\s+/g,'_')}_${k}`;
+    if(side==='both'){
+      if(imgs.front)await dlOne(imgs.front,base+'_front.jpg');
+      if(imgs.back)setTimeout(()=>dlOne(imgs.back,base+'_back.jpg'),500);
+      toast('بدأ تنزيل الوش والضهر','ok');
+    }else if(imgs[side]){
+      await dlOne(imgs[side],`${base}_${side}.jpg`);
+      toast('بدأ تنزيل الصورة','ok');
+    }
   });
   if(!dev)return;
   app.querySelectorAll('[data-li]').forEach(inp=>inp.onchange=()=>{
@@ -1600,7 +1656,7 @@ function car(){
   c.hist||=S.parts.filter(p=>c.log[p.id]).map(p=>({id:p.id,n:p.n,...c.log[p.id],note:''}));
   app.innerHTML=head()+`<main><div class="row"><h2>${esc(c.name||'عربية '+(cur+1))}</h2>${plate(c)}</div><div class="view">${c.imgs.length?'<img id="v" alt="">':`<img src="${carFallback(cur)}" alt="">`}</div>${c.imgs.length>1?'<p>اسحب على الصورة علشان تلف العربية</p>':''}
   <div class="box row">${dev?`<input data-c="name" placeholder="اسم / موديل العربية" value="${esc(c.name)}"><input data-c="plate" placeholder="النمر: أ ب ج ١٢٣٤" value="${esc(c.plate)}">`:''}${dev?`<label>العداد الحالي <input data-c="km" type="number" min="0" value="${c.km}"></label>`:`<h3>العداد: ${c.km!==''?(+c.km).toLocaleString()+' كم':'لسه متسجلش'}</h3>`}</div>
-  ${dev?`<div class="row tabs"><button id="t1">الصيانات اللي اتعملت قبل كده</button><button id="t2">إضافة صيانة دلوقتي</button></div><div class="box" id="now"><h2>إضافة صيانة دلوقتي</h2><div class="row"><div class="picks">${S.parts.map(p=>`<label><input type="checkbox" class="hp" value="${p.id}"> ${esc(p.n)} <input type="number" data-q="${p.id}" value="1" min="0.1" step="any" style="width:70px" title="الكمية (${unitOf(p)})"> <small style="color:var(--m)">${unitOf(p)}</small></label>`).join('')}</div><div style="width:100%"><strong style="font-size:13px">مين اللي عمل الصيانة؟ (ممكن تختار أكتر من واحد):</strong><div class="tech-picks">${TECHS.map(n=>`<label class="tech-chip"><input type="checkbox" class="hp-tech" value="${n}"> ${n}</label>`).join('')}</div></div><label>العداد وقتها <input id="hk" type="number" min="0"></label><input id="hd" type="date"><input id="hn" placeholder="ملاحظات"><button id="ha">تم</button></div><hr style="border:none;border-top:1px solid #e5e7eb;margin:16px 0"><h3 style="margin:0 0 10px;font-size:15px;color:var(--r)">📦 صيانة من المخزون (قطعة إضافية)</h3><div class="row"><select id="ms_part"><option value="">-- اختار صنف من المخزون --</option><option value="__custom__">➕ صنف جديد</option>${S.parts.map(p=>{const q=(S.moves||[]).filter(m=>m.id==p.id).reduce((t,m)=>t+m.q,0);return`<option value="${esc(p.id)}">${esc(p.n)} (الرصيد: ${q} ${unitOf(p)})</option>`}).join('')}</select><input id="ms_new" placeholder="اسم القطعة (مثلاً: إكصدام)" style="display:none"><input id="ms_qty" type="number" min="0.1" step="any" value="1" style="width:82px" placeholder="الكمية"><span id="ms_u" class="unit-pill">قطعة</span><input id="ms_km" type="number" min="0" placeholder="العداد (كم)" value="${c.km||''}"><input id="ms_date" type="date" value="${today()}"><input id="ms_cost" type="number" min="0" placeholder="التكلفة (اختياري)"><input id="ms_note" placeholder="ملاحظات"><div style="width:100%"><strong style="font-size:13px">مين اللي عمل الصيانة؟</strong><div class="tech-picks">${TECHS.map(n=>`<label class="tech-chip"><input type="checkbox" class="ms-tech" value="${n}"> ${n}</label>`).join('')}</div></div><button id="ms_add" style="background:#1d2229">سجّل واخصم من المخزون</button></div></div>`:''}
+  ${dev?`<div class="row tabs"><button id="t1">الصيانات اللي اتعملت قبل كده</button><button id="t2">إضافة صيانة دلوقتي</button></div><div class="box" id="now"><h2>إضافة صيانة دلوقتي</h2><div class="row"><div class="picks">${S.parts.map(p=>`<label><input type="checkbox" class="hp" value="${p.id}"> ${esc(p.n)} <input type="number" data-q="${p.id}" value="1" min="0.1" step="any" style="width:70px" title="الكمية (${unitOf(p)})"> <small style="color:var(--m)">${unitOf(p)}</small></label>`).join('')}</div><div style="width:100%"><strong style="font-size:13px">مين اللي عمل الصيانة؟</strong><div class="tech-picks">${TECHS.map(n=>`<label class="tech-chip"><input type="checkbox" class="hp-tech" value="${n}"> ${n}</label>`).join('')}</div></div><label>العداد وقتها <input id="hk" type="number" min="0"></label><input id="hd" type="date"><input id="hn" placeholder="ملاحظات"><button id="ha">تم</button></div><hr style="border:none;border-top:1px solid #e5e7eb;margin:16px 0"><h3 style="margin:0 0 10px;font-size:15px;color:var(--r)">📦 صيانة من المخزون (قطعة إضافية)</h3><div class="row"><select id="ms_part"><option value="">-- اختار صنف من المخزون --</option><option value="__custom__">➕ صنف جديد</option>${S.parts.map(p=>{const q=(S.moves||[]).filter(m=>m.id==p.id).reduce((t,m)=>t+m.q,0);return`<option value="${esc(p.id)}">${esc(p.n)} (الرصيد: ${q} ${unitOf(p)})</option>`}).join('')}</select><input id="ms_new" placeholder="اسم القطعة (مثلاً: إكصدام)" style="display:none"><input id="ms_qty" type="number" min="0.1" step="any" value="1" style="width:82px" placeholder="الكمية"><span id="ms_u" class="unit-pill">قطعة</span><input id="ms_km" type="number" min="0" placeholder="العداد (كم)" value="${c.km||''}"><input id="ms_date" type="date" value="${today()}"><input id="ms_cost" type="number" min="0" placeholder="التكلفة (اختياري)"><input id="ms_note" placeholder="ملاحظات"><div style="width:100%"><strong style="font-size:13px">مين اللي عمل الصيانة؟</strong><div class="tech-picks">${TECHS.map(n=>`<label class="tech-chip"><input type="checkbox" class="ms-tech" value="${n}"> ${n}</label>`).join('')}</div></div><button id="ms_add" style="background:#1d2229">سجّل واخصم من المخزون</button></div></div>`:''}
   <div id="old"><div class="box"><h2>الصيانات اللي اتعملت قبل كده</h2>${c.hist.length?(()=>{const grp={};c.hist.forEach((x,i)=>{const d=x.date||'بدون تاريخ';(grp[d]||(grp[d]=[])).push({x,i})});return Object.keys(grp).sort((a,b)=>b.localeCompare(a)).map(d=>`<div class="maint-grp"><div class="maint-date-hdr"><strong>📅 ${esc(d==='بدون تاريخ'?d:dmy(d))}</strong><span>${grp[d].length} صيانة</span></div><div class="maint-tbl-wrap"><table class="maint-tbl"><tr><th>القطعة</th><th>الكمية</th><th>العداد (كم)</th><th>الفني</th><th>التكلفة</th><th>ملاحظات</th>${dev?'<th></th>':''}</tr>${grp[d].map(({x,i})=>`<tr><td><strong>${esc(x.n)}</strong></td><td>${x.qty?`<span class="t-qty">${fmtQty(x.qty,S.parts.find(p=>p.id==x.id)||x.n)}</span>`:'-'}</td><td style="font-variant-numeric:tabular-nums">${x.km!==''&&x.km!=null?(+x.km).toLocaleString():'-'}</td><td>${Array.isArray(x.techs)&&x.techs.length?x.techs.map(t=>`<span class="tag ok" style="margin:1px">${esc(t)}</span>`).join(''):'-'}</td><td style="font-variant-numeric:tabular-nums;font-weight:700">${x.cost?x.cost+' ج':'-'}</td><td>${esc(x.note||'-')}</td>${dev?`<td>${kb(`data-del="${i}"`)}</td>`:''}</tr>`).join('')}</table></div></div>`).join('')})():'مفيش صيانات مسجلة'}</div>
   <div class="box"><h2>الصيانة الجاية</h2><table><tr><th>القطعة</th><th>الميعاد</th><th>الحالة</th></tr>${S.parts.filter(p=>+p.km>0).map(p=>{const[k,t,n]=status(c,p);return`<tr><td>${esc(p.n)}</td><td>${n}</td><td><span class="tag ${k}">${t}</span></td></tr>`}).join('')}</table></div></div></main>`;
 
