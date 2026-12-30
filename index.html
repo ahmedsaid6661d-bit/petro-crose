@@ -829,7 +829,7 @@ function makePdf(scaleOverride=1.5){
     const pills=[
       ['نوع الفاتورة',main],
       ['تاريخ الإصدار',dmy(today())],
-      [hasVeh?'تاريخ الصيانة':'الفترة',range||'كاملة']
+      [hasVeh&&main.includes('فاتورة صيانة')?'تاريخ الصيانة':'الفترة',range||'كاملة']
     ];
     const pw=(1128-24)/3;
     pills.forEach(([k,val],idx)=>{
@@ -1054,7 +1054,7 @@ function invoice(title,table,back,sigOpts=null){
       <div class="inv-pills">
         <div class="inv-pill"><b>نوع الفاتورة</b><span class="inv-doc-title">${esc(main)}</span></div>
         <div class="inv-pill"><b>تاريخ الإصدار</b>${dmy(today())}</div>
-        <div class="inv-pill"><b>${sigOpts&&sigOpts.vehInfo?'تاريخ الصيانة':'الفترة'}</b>${esc(range||'كاملة')}</div>
+        <div class="inv-pill"><b>${sigOpts&&sigOpts.vehInfo&&main.includes('فاتورة صيانة')?'تاريخ الصيانة':'الفترة'}</b>${esc(range||'كاملة')}</div>
       </div>
       <h2 style="display:none">${esc(title)}</h2>
       ${sigOpts&&sigOpts.vehInfo?`<div class="veh-box"><div class="veh-box-title">معلومات السيارة</div><div class="veh-grid"><div class="veh-item"><b>السائق</b><span>${esc(sigOpts.vehInfo.driver||'-')}</span></div><div class="veh-item"><b>العربية (حروف وأرقام)</b><span class="plate-mini">${esc(sigOpts.vehInfo.plate||'-')}</span></div><div class="veh-item"><b>العداد وقت الصيانة</b><span>${sigOpts.vehInfo.km!==''&&sigOpts.vehInfo.km!=null?(+sigOpts.vehInfo.km).toLocaleString()+' كم':'-'}</span></div></div></div>`:''}
