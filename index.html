@@ -610,6 +610,11 @@ function alerts(){
       const q=(S.moves||[]).filter(m=>m.id==p.id).reduce((t,m)=>t+m.q,0);
       if(p.min>0&&q<=p.min)a.push({level:'stock',key:'stock|'+p.id,text:`المخزون قليل: ${p.n}، الباقي ${fmtQty(q,p)} (الحد ${fmtQty(p.min,p)})`})
     });
+    (S.tools||[]).forEach(t=>{
+      const q=+t.q||0,mn=+t.min||0;
+      if(mn>0&&q<=mn)a.push({level:'tool',key:'tool|'+t.id+'|'+q,text:`أداة صيانة قليلة: ${t.n}، الباقي ${q} (الحد ${mn})`});
+      else if(t.s==='مفقود')a.push({level:'tool',key:'tool|'+t.id+'|lost',text:`أداة صيانة مفقودة: ${t.n}`});
+    });
     S.cars.forEach((c,i)=>Object.entries(DOCS).forEach(([k,t])=>{
       if(!c[k])return;
       const d=Math.ceil((new Date(c[k])-new Date(today()))/864e5);
@@ -1478,7 +1483,7 @@ const nav=()=>{
 function stock(add){
   if(add&&role!='dev')return;S.moves||=[];const qty=id=>S.moves.filter(m=>m.id==id).reduce((t,m)=>t+m.q,0);
   app.innerHTML=head()+`<main>
-    <div class="box">${add?`<h2>إضافة كمية لصنف موجود</h2><div class="row"><select id="si">${S.parts.map(p=>`<option value="${p.id}">${esc(p.n)} (${unitOf(p)})</option>`).join('')}</select><input id="sq" type="number" step="any" placeholder="الكمية"><span id="su_lbl" style="font-weight:700">${S.parts[0]?unitOf(S.parts[0]):'قطعة'}</span><button id="sok">تم</button></div><p id="sm"></p>`:`<div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px"><h2 style="margin:0">المخزون الحالي</h2>${role==='dev'?'<button id="st_print" type="button">طباعة المخزون</button>':''}</div><div class="inv-tbl-scroll"><table><tr><th>الصنف</th><th>الكمية</th><th>حد التنبيه</th><th>الوحدة</th></tr>${S.parts.map(p=>{const q=qty(p.id),low=p.min>0&&q<=p.min;return`<tr class="${low?'stk-row-low':''}"><td>${esc(p.n)}</td><td>${low?`<span class="stk-low">${q}</span>`:q}</td><td>${p.min>0?p.min:'-'}</td><td>${unitOf(p)}</td></tr>`}).join('')}</table></div>`}</div>
+    <div class="box">${add?`<h2>إضافة كمية لصنف موجود</h2><div class="row"><select id="si">${S.parts.map(p=>`<option value="${p.id}">${esc(p.n)} (${unitOf(p)})</option>`).join('')}</select><input id="sq" type="number" step="any" placeholder="الكمية"><span id="su_lbl" style="font-weight:700">${S.parts[0]?unitOf(S.parts[0]):'قطعة'}</span><button id="sok">تم</button></div><p id="sm"></p>`:`<div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px"><h2 style="margin:0">المخزون الحالي</h2>${role==='dev'?'<div style="display:flex;gap:8px;flex-wrap:wrap"><button id="st_print" type="button">طباعة المخزون</button><button id="st_print_low" type="button" style="background:#b5121f">طباعة الناقص</button></div>':''}</div><div class="inv-tbl-scroll"><table><tr><th>الصنف</th><th>الكمية</th><th>حد التنبيه</th><th>الوحدة</th></tr>${S.parts.map(p=>{const q=qty(p.id),low=p.min>0&&q<=p.min;return`<tr class="${low?'stk-row-low':''}"><td>${esc(p.n)}</td><td>${low?`<span class="stk-low">${q}</span>`:q}</td><td>${p.min>0?p.min:'-'}</td><td>${unitOf(p)}</td></tr>`}).join('')}</table></div>`}</div>
     ${add?`<div class="box"><h2>➖ تعديل مخزون (خصم كمية)</h2><div class="row"><select id="ei">${S.parts.map(p=>`<option value="${p.id}">${esc(p.n)} (${unitOf(p)})</option>`).join('')}</select><input id="eq" type="number" min="0" step="any" placeholder="الكمية اللي هتتخصم"><span id="eu_lbl" style="font-weight:700">${S.parts[0]?unitOf(S.parts[0]):'قطعة'}</span><button id="eok" style="background:#1d2229">خصم من المخزون</button></div><p id="em" style="margin:8px 0 0;color:var(--m);font-size:13px"></p></div>`:''}
     ${add?`<div class="box"><h2>➕ إضافة قطعة غيار جديدة</h2><p style="margin-top:0;color:var(--m);font-size:13px">لو جبت صنف جديد مش موجود في المخزون، سجّله هنا وهيظهرلك في المخزون وAdmin والموردين فوراً.</p><div class="row"><input id="np_name" placeholder="اسم القطعة الجديدة"><select id="np_unit" style="min-width:90px;width:auto"><option value="قطعة">قطعة</option><option value="L">لتر (L)</option></select><input id="np_qty" type="number" min="0" step="any" placeholder="الكمية المبدئية (اختياري)"><input id="np_min" type="number" min="0" step="any" placeholder="حد التنبيه (اختياري)"><button id="np_add">إضافة للمخزون</button></div><p id="np_msg" style="margin:8px 0 0;color:var(--m);font-size:13px"></p></div>`:''}
   </main>`;
@@ -1490,8 +1495,17 @@ function stock(add){
         const q=qty(p.id),low=p.min>0&&q<=p.min;
         return `<tr><td>${esc(p.n)}</td><td>${low?`<span class="stk-low" style="color:#b5121f;background:#fee2e2">${q}</span>`:q}</td><td>${p.min>0?p.min:'-'}</td><td>${esc(unitOf(p))}</td><td>${low?'<span class="t-paid due">قليل</span>':'<span class="t-paid ok">تمام</span>'}</td></tr>`;
       }).join('');
-      const lowCnt=S.parts.filter(p=>p.min>0&&qty(p.id)<=p.min).length;
       invoice('تقرير المخزون الحالي',`<table><tr>${H.map(h=>`<th>${h}</th>`).join('')}</tr>${trows}</table>`,()=>stock(false));
+    };
+    if($('#st_print_low'))$('#st_print_low').onclick=()=>{
+      const H=['الصنف','الكمية','حد التنبيه','الوحدة','الحالة'];
+      const lowItems=S.parts.filter(p=>{const q=qty(p.id);return(p.min>0&&q<=p.min)||q<0});
+      if(!lowItems.length)return toast('مفيش أصناف ناقصة حالياً ✓','ok');
+      const trows=lowItems.map(p=>{
+        const q=qty(p.id);
+        return `<tr><td>${esc(p.n)}</td><td><span class="stk-low" style="color:#b5121f;background:#fee2e2">${q}</span></td><td>${p.min>0?p.min:'-'}</td><td>${esc(unitOf(p))}</td><td><span class="t-paid due">قليل</span></td></tr>`;
+      }).join('');
+      invoice('تقرير النواقص في المخزون',`<table><tr>${H.map(h=>`<th>${h}</th>`).join('')}</tr>${trows}</table>`,()=>stock(false));
     };
   }
   if(add){
@@ -1566,13 +1580,14 @@ function newPartsPage(){
 function toolsPage(){
   if(role!='dev')return;
   clearInterval(spin);cur=null;S.tools||=[];
-  const stBadge=s=>s==='تالف'?'<span class="tag soon">تالف</span>':s==='مفقود'?'<span class="tag late">مفقود</span>':'<span class="tag ok">سليم</span>';
+  const isToolLow=t=>(+t.min>0&&(+t.q||0)<=+t.min)||t.s==='مفقود';
   app.innerHTML=head()+`<main>
     <div class="box">
       <h2>إضافة أداة صيانة / عدة</h2>
       <div class="row">
         <input id="tl_n" placeholder="اسم الأداة (مثلاً: مفتاح عزم / كومبريسور)" style="flex:2;min-width:180px">
-        <input id="tl_q" type="number" min="1" value="1" style="width:90px" placeholder="الكمية">
+        <input id="tl_q" type="number" min="0" value="1" style="width:90px" placeholder="الكمية">
+        <input id="tl_min" type="number" min="0" value="0" style="width:105px" placeholder="حد التنبيه">
         <select id="tl_s" style="min-width:120px">
           <option value="سليم">سليم</option>
           <option value="تالف">تالف</option>
@@ -1583,21 +1598,27 @@ function toolsPage(){
       </div>
     </div>
     <div class="box">
-      <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px">
+      <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px;flex-wrap:wrap">
         <h2 style="margin:0">مخزون أدوات الصيانة (${S.tools.length})</h2>
-        <button id="tl_print" type="button">طباعة كشف العدة</button>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button id="tl_print" type="button">طباعة كشف العدة</button>
+          <button id="tl_print_low" type="button" style="background:#b5121f">طباعة الناقص</button>
+        </div>
       </div>
       <input id="tl_srch" placeholder="بحث في أدوات الصيانة..." style="width:100%;margin-bottom:10px">
       <div class="inv-tbl-scroll">
         <table id="tl_tbl">
-          <tr><th>الأداة</th><th>الكمية</th><th>الحالة</th><th>العهدة / ملاحظات</th><th></th></tr>
-          ${S.tools.length?S.tools.map((t,i)=>`<tr data-trow="${i}">
+          <tr><th>الأداة</th><th>الكمية</th><th>حد التنبيه</th><th>الحالة</th><th>العهدة / ملاحظات</th><th></th></tr>
+          ${S.tools.length?S.tools.map((t,i)=>{
+            const low=isToolLow(t);
+            return`<tr data-trow="${i}" class="${low?'stk-row-low':''}">
             <td><strong>${esc(t.n)}</strong></td>
             <td style="white-space:nowrap">
               <button type="button" class="g" data-tq="${i}|-1" style="padding:3px 9px;margin:0">−</button>
-              <strong style="margin:0 8px">${t.q||1}</strong>
+              <strong style="margin:0 8px" class="${low?'stk-low':''}">${t.q??0}</strong>
               <button type="button" class="g" data-tq="${i}|1" style="padding:3px 9px;margin:0">+</button>
             </td>
+            <td><input type="number" min="0" data-tm="${i}" value="${+t.min||0}" style="width:68px;margin:0;padding:4px 6px;text-align:center"></td>
             <td>
               <select data-ts="${i}" style="padding:4px 8px;margin:0">
                 <option value="سليم" ${t.s==='سليم'?'selected':''}>سليم</option>
@@ -1607,31 +1628,37 @@ function toolsPage(){
             </td>
             <td>${esc(t.h||'-')}</td>
             <td><button type="button" class="g" data-td="${i}" style="color:#b5121f;padding:4px 10px;margin:0">مسح</button></td>
-          </tr>`).join(''):'<tr><td colspan="5" style="text-align:center;color:var(--m)">مفيش أدوات مسجلة لسه</td></tr>'}
+          </tr>`}).join(''):'<tr><td colspan="6" style="text-align:center;color:var(--m)">مفيش أدوات مسجلة لسه</td></tr>'}
         </table>
       </div>
     </div>
   </main>`;
   nav();
   $('#tl_add').onclick=()=>{
-    const n=$('#tl_n').value.trim(),q=Math.max(1,parseInt($('#tl_q').value,10)||1),s=$('#tl_s').value,h=$('#tl_h').value.trim();
+    const n=$('#tl_n').value.trim(),q=Math.max(0,parseInt($('#tl_q').value,10)||0),min=Math.max(0,parseInt($('#tl_min').value,10)||0),s=$('#tl_s').value,h=$('#tl_h').value.trim();
     if(!n)return toast('اكتب اسم الأداة الأول','err');
-    S.tools.unshift({id:'tl-'+Date.now(),n,q,s,h,d:today()});
-    lg('أدوات الصيانة: إضافة '+n+' (×'+q+')');
-    save('both');toast('اتضافت الأداة ✓','ok');toolsPage();
+    S.tools.unshift({id:'tl-'+Date.now(),n,q,min,s,h,d:today()});
+    lg('أدوات الصيانة: إضافة '+n+' (×'+q+(min?'، حد تنبيه '+min:'')+')');
+    save('both');notify();toast('اتضافت الأداة ✓','ok');toolsPage();
   };
   app.querySelectorAll('[data-tq]').forEach(b=>b.onclick=()=>{
     const [i,d]=b.dataset.tq.split('|').map(Number);
     const t=S.tools[i];if(!t)return;
     t.q=Math.max(0,(+t.q||0)+d);
     lg('أدوات الصيانة: تعديل كمية '+t.n+' = '+t.q);
-    save('both');toolsPage();
+    save('both');notify();toolsPage();
+  });
+  app.querySelectorAll('[data-tm]').forEach(inp=>inp.onchange=()=>{
+    const i=+inp.dataset.tm,t=S.tools[i];if(!t)return;
+    t.min=Math.max(0,parseInt(inp.value,10)||0);
+    lg('أدوات الصيانة: حد تنبيه '+t.n+' = '+t.min);
+    save('both');notify();toolsPage();
   });
   app.querySelectorAll('[data-ts]').forEach(sel=>sel.onchange=()=>{
     const i=+sel.dataset.ts,t=S.tools[i];if(!t)return;
     t.s=sel.value;
     lg('أدوات الصيانة: حالة '+t.n+' = '+t.s);
-    save('both');toast('اتعدلت الحالة','ok');
+    save('both');notify();toast('اتعدلت الحالة','ok');toolsPage();
   });
   app.querySelectorAll('[data-td]').forEach(b=>b.onclick=async()=>{
     const i=+b.dataset.td,t=S.tools[i];if(!t)return;
@@ -1642,9 +1669,17 @@ function toolsPage(){
     const q=e.target.value.trim().toLowerCase();
     app.querySelectorAll('[data-trow]').forEach(tr=>{tr.style.display=!q||tr.textContent.toLowerCase().includes(q)?'':'none'});
   };
+  const buildToolRows=list=>list.map(t=>{
+    const low=isToolLow(t);
+    return`<tr><td>${esc(t.n)}</td><td>${low?`<span class="stk-low" style="color:#b5121f;background:#fee2e2">${t.q??0}</span>`:(t.q??0)}</td><td>${+t.min>0?t.min:'-'}</td><td>${low?'<span class="t-paid due">قليل</span>':'<span class="t-paid ok">'+esc(t.s||'سليم')+'</span>'}</td><td>${esc(t.h||'-')}</td></tr>`;
+  }).join('');
   $('#tl_print').onclick=()=>{
-    const rows=S.tools.map(t=>`<tr><td>${esc(t.n)}</td><td>${t.q||1}</td><td>${esc(t.s||'سليم')}</td><td>${esc(t.h||'-')}</td></tr>`).join('');
-    invoice('كشف مخزون أدوات الصيانة',`<table><tr><th>الأداة</th><th>الكمية</th><th>الحالة</th><th>العهدة / ملاحظات</th></tr>${rows||'<tr><td colspan="4">مفيش أدوات مسجلة</td></tr>'}</table>`,()=>toolsPage());
+    invoice('كشف مخزون أدوات الصيانة',`<table><tr><th>الأداة</th><th>الكمية</th><th>حد التنبيه</th><th>الحالة</th><th>العهدة / ملاحظات</th></tr>${buildToolRows(S.tools)||'<tr><td colspan="5">مفيش أدوات مسجلة</td></tr>'}</table>`,()=>toolsPage());
+  };
+  $('#tl_print_low').onclick=()=>{
+    const lowList=S.tools.filter(t=>isToolLow(t)||t.s==='تالف');
+    if(!lowList.length)return toast('مفيش أدوات ناقصة أو مفقودة حالياً ✓','ok');
+    invoice('تقرير النواقص في أدوات الصيانة',`<table><tr><th>الأداة</th><th>الكمية</th><th>حد التنبيه</th><th>الحالة</th><th>العهدة / ملاحظات</th></tr>${buildToolRows(lowList)}</table>`,()=>toolsPage());
   };
 }
 
@@ -2034,7 +2069,7 @@ function licensesPage(filter=''){
           else{setSt(`اتقرا ${best.toLocaleString()} كم (الحالي ${curKm.toLocaleString()} كم). لو صح اضغط حفظ وتحديث.`,'warn')}
         }catch(ex){setSt('خطأ في قراءة الصورة: '+(ex.message||''),'err')}
       };
-      $('#d_odo_cam').onclick=()=>$('#d_odo_file').click();
+      $('#d_odo_cam').onclick=()=>$('#d_odo_file').click();if($('#drv_odo_top'))$('#drv_odo_top').onclick=()=>{const bx=$('#drv_odo');if(bx)bx.scrollIntoView({behavior:'smooth',block:'center'});$('#d_odo_file').click()};
       $('#d_odo_gal_btn').onclick=()=>$('#d_odo_gal').click();
       $('#d_odo_file').onchange=e=>readDrv(e.target.files[0]);
       $('#d_odo_gal').onchange=e=>readDrv(e.target.files[0]);
@@ -2079,7 +2114,8 @@ function licensesPage(filter=''){
 function car(){
   clearInterval(spin);const c=S.cars[cur],dev=role=='dev',carIdx=cur;
   c.hist||=S.parts.filter(p=>c.log[p.id]).map(p=>({id:p.id,n:p.n,...c.log[p.id],note:''}));
-  app.innerHTML=head()+`<main><div class="row"><h2>${esc(c.name||'عربية '+(cur+1))}</h2>${plate(c)}</div><div class="view">${c.imgs.length?'<img id="v" alt="">':`<img src="${carFallback(cur)}" alt="">`}</div>${c.imgs.length>1?'<p>اسحب على الصورة علشان تلف العربية</p>':''}
+  const _drvOdoBtn=(!dev&&window.can&&window.can('odo'))?'<button type="button" id="drv_odo_top" style="background:#b5121f;color:#fff;border:none;border-radius:10px;padding:8px 14px;font-size:13.5px;font-weight:800;margin:0;white-space:nowrap">📸 صور العداد</button>':'';
+  app.innerHTML=head()+`<main><div class="row" style="align-items:center"><h2>${esc(c.name||'عربية '+(cur+1))}</h2>${plate(c)}${_drvOdoBtn}</div><div class="view">${c.imgs.length?'<img id="v" alt="">':`<img src="${carFallback(cur)}" alt="">`}</div>${c.imgs.length>1?'<p>اسحب على الصورة علشان تلف العربية</p>':''}
   <div class="box row">${dev?`<label style="width:100%">اسم / موديل العربية <input data-c="name" placeholder="اسم / موديل العربية" value="${esc(c.name)}" style="width:100%"></label><label style="width:100%">حروف السيارة (حروف وأرقام) <input data-c="plate" placeholder="مثال: ك ط ل _7869" value="${esc(c.plate)}" style="width:100%"></label>`:''}${dev?`<label>العداد الحالي <input data-c="km" type="number" min="0" value="${c.km}"></label>`:`<h3>العداد: ${c.km!==''?(+c.km).toLocaleString()+' كم':'لسه متسجلش'}</h3>`}</div>
   ${dev?`<div class="row tabs"><button id="t1">الصيانات اللي اتعملت قبل كده</button><button id="t2">إضافة صيانة دلوقتي</button><button id="t3">📸 صور العداد</button></div><div class="box" id="now"><h2>إضافة صيانة دلوقتي</h2><div id="mm_bar" class="mm-bar new"></div><div class="row"><div class="picks">${S.parts.map(p=>`<div class="pick-card" data-pcard="${p.id}"><label class="pick-head"><span class="pick-head-l"><input type="checkbox" class="hp" value="${p.id}" data-pn="${esc(p.n)}"> ${esc(p.n)}</span><span class="pick-head-r"><input type="number" data-q="${p.id}" value="1" min="0.1" step="any" style="width:68px;margin:0" title="الكمية (${unitOf(p)})"><small style="color:var(--m)">${unitOf(p)}</small></span></label><div class="hp-tbox" data-tbox="${p.id}" hidden><small>اختار الفني اللي عمل الصيانة:</small><div class="tech-picks">${TECHS.map(n=>`<label class="tech-chip"><input type="checkbox" class="hp-pt" data-pt="${p.id}" value="${n}"> ${n}</label>`).join('')}</div></div></div>`).join('')}</div><label>السائق (إجباري) <select id="hd_drv"><option value="">-- اختار السائق --</option>${(()=>{const ds=[...new Set(S.cars.map(cc=>(cc.driver||'').trim()).filter(Boolean))];return ds.map(d=>`<option value="${esc(d)}" ${d===(c.driver||'').trim()?'selected':''}>${esc(d)}</option>`).join('')})()}<option value="__new__">➕ سواق آخر</option></select></label><input id="hd_drv_new" placeholder="اكتب اسم السائق" style="display:none"><label>العداد وقتها <input id="hk" type="number" min="0"></label><input id="hd" type="date"><input id="hn" placeholder="ملاحظات"><button id="ha">تم</button></div><hr style="border:none;border-top:1px solid #e5e7eb;margin:16px 0"><h3 style="margin:0 0 10px;font-size:15px;color:var(--r)">📦 صيانة من المخزون (قطعة إضافية)</h3><div class="row"><select id="ms_part"><option value="">-- اختار صنف من المخزون --</option><option value="__custom__">➕ صنف جديد</option>${S.parts.map(p=>{const q=(S.moves||[]).filter(m=>m.id==p.id).reduce((t,m)=>t+m.q,0);return`<option value="${esc(p.id)}">${esc(p.n)} (الرصيد: ${q} ${unitOf(p)})</option>`}).join('')}</select><input id="ms_new" placeholder="اسم القطعة (مثلاً: إكصدام)" style="display:none"><input id="ms_qty" type="number" min="0.1" step="any" value="1" style="width:82px" placeholder="الكمية"><span id="ms_u" class="unit-pill">قطعة</span><input id="ms_km" type="number" min="0" placeholder="العداد (كم)" value="${c.km||''}"><input id="ms_date" type="date" value="${today()}"><input id="ms_cost" type="number" min="0" placeholder="التكلفة (اختياري)"><label>السائق (إجباري) <select id="ms_drv"><option value="">-- اختار السائق --</option>${(()=>{const ds=[...new Set(S.cars.map(cc=>(cc.driver||'').trim()).filter(Boolean))];return ds.map(d=>`<option value="${esc(d)}" ${d===(c.driver||'').trim()?'selected':''}>${esc(d)}</option>`).join('')})()}<option value="__new__">➕ سواق آخر</option></select></label><input id="ms_drv_new" placeholder="اكتب اسم السائق" style="display:none"><input id="ms_note" placeholder="ملاحظات"><div style="width:100%"><strong style="font-size:13px">مين اللي عمل الصيانة؟</strong><div class="tech-picks">${TECHS.map(n=>`<label class="tech-chip"><input type="checkbox" class="ms-tech" value="${n}"> ${n}</label>`).join('')}</div></div><button id="ms_add" style="background:#1d2229">سجّل واخصم من المخزون</button></div></div>`:''}
   <div class="box" id="odo" hidden>
