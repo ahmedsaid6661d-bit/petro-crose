@@ -603,7 +603,7 @@ function status(c,p){
 }
 const worst=c=>{const a=S.parts.map(p=>status(c,p)[0]);return['late','soon','no','ok'].find(x=>a.includes(x))||'no'};
 const plate=c=>`<span class="plate"><i>مصر EGYPT</i><b>${esc(c.plate||'ــــ')}</b></span>`;
-const head=()=>{const _c=window.can||(k=>role=='dev');const _up=window.userProf||{allowed_car:null};const _lbl=window.curUserLabel?window.curUserLabel():(role=='dev'?'أدمن':'سائق');const _carsList=_up.allowed_car!=null&&role!='dev'?[S.cars[_up.allowed_car]].map(c=>[c,_up.allowed_car]):S.cars.map((c,i)=>[c,i]);return`<header><img src="${LOGO}" alt=""><h1>Petro Crose<br><small>متابعة صيانة العربيات</small></h1><div class="hmeta"><span class="pill">${esc(_lbl)}</span><button class="g" id="out">خروج</button>${(()=>{const _ac=S?alerts().length:0;return `<button type="button" class="bell-btn${_ac?" has-alerts":""}" id="bell_btn" aria-label="التنبيهات" title="التنبيهات"><svg width="16" height="16" viewBox="0 0 24 24" fill="#fff"><path d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22zm7-6v-5c0-3.07-1.64-5.64-4.5-6.32V4a2.5 2.5 0 0 0-5 0v.68C6.63 5.36 5 7.92 5 11v5l-2 2v1h18v-1l-2-2z"/></svg>${_ac?`<span class="bell-cnt">${_ac}</span>`:""}</button>`})()}</div></header><nav><div class="dd cars"><button id="nm">الصيانة ▾</button><div>${role=='dev'||_up.allowed_car==null?'<button data-go="">كل العربيات</button>':''}${_carsList.map(([c,i])=>c?`<button data-go="${i}">${esc(c.name||'عربية '+(i+1))} ${esc(c.plate)}</button>`:'').join('')}</div></div>${_c('licenses')?'<button id="nlic">الرخص وبيانات السواقين</button>':''}${role=='dev'?'<button id="nb">المشتريات</button><button id="nu">الموردين</button><button id="na">سجل التعديلات</button><button id="ny">المرتبات</button><button id="nx">أسعار الموردين</button><button id="npr">الأسعار</button><button id="ng">مصاريف الجراج</button>':''}${_c('stock')?`<div class="dd"><button>المخزون ▾</button><div>${role=='dev'?'<button id="sa">إضافة مخزون</button><button id="sn_btn">إضافة أصناف جديدة</button>':''}<button id="sc">المخزون الحالي</button>${role=='dev'?'<button id="stools">مخزون أدوات الصيانة</button>':''}</div></div>`:''}${cur!==null&&(role=='dev'||_up.allowed_car==null)?'<button id="nb_back" class="g" style="background:#fff;color:var(--r);border:1.5px solid var(--r)">رجوع للعربيات</button>':''}${role=='dev'?'<button id="nadmin" style="margin-right:auto">Admin</button>':''}</nav>`;};
+const head=()=>{const _c=window.can||(k=>role=='dev');const _up=window.userProf||{allowed_car:null};const _lbl=window.curUserLabel?window.curUserLabel():(role=='dev'?'أدمن':'سائق');const _carsList=_up.allowed_car!=null&&role!='dev'?[S.cars[_up.allowed_car]].map(c=>[c,_up.allowed_car]):S.cars.map((c,i)=>[c,i]);return`<header><img src="${LOGO}" alt=""><h1>Petro Crose<br><small>متابعة صيانة العربيات</small></h1><div class="hmeta"><span class="pill">${esc(_lbl)}</span><button class="g" id="out">خروج</button>${(()=>{const _ac=S?unreadAlerts().length:0;return `<button type="button" class="bell-btn${_ac?" has-alerts":""}" id="bell_btn" aria-label="التنبيهات" title="التنبيهات"><svg width="16" height="16" viewBox="0 0 24 24" fill="#fff"><path d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22zm7-6v-5c0-3.07-1.64-5.64-4.5-6.32V4a2.5 2.5 0 0 0-5 0v.68C6.63 5.36 5 7.92 5 11v5l-2 2v1h18v-1l-2-2z"/></svg>${_ac?`<span class="bell-cnt">${_ac}</span>`:""}</button>`})()}</div></header><nav><div class="dd cars"><button id="nm">الصيانة ▾</button><div>${role=='dev'||_up.allowed_car==null?'<button data-go="">كل العربيات</button>':''}${_carsList.map(([c,i])=>c?`<button data-go="${i}">${esc(c.name||'عربية '+(i+1))} ${esc(c.plate)}</button>`:'').join('')}</div></div>${_c('licenses')?'<button id="nlic">الرخص وبيانات السواقين</button>':''}${role=='dev'?'<button id="nb">المشتريات</button><button id="nu">الموردين</button><button id="na">سجل التعديلات</button><button id="ny">المرتبات</button><button id="nx">أسعار الموردين</button><button id="npr">الأسعار</button><button id="ng">مصاريف الجراج</button>':''}${_c('stock')?`<div class="dd"><button>المخزون ▾</button><div>${role=='dev'?'<button id="sa">إضافة مخزون</button><button id="sn_btn">إضافة أصناف جديدة</button>':''}<button id="sc">المخزون الحالي</button>${role=='dev'?'<button id="stools">مخزون أدوات الصيانة</button>':''}</div></div>`:''}${cur!==null&&(role=='dev'||_up.allowed_car==null)?'<button id="nb_back" class="g" style="background:#fff;color:var(--r);border:1.5px solid var(--r)">رجوع للعربيات</button>':''}${role=='dev'?'<button id="nadmin" style="margin-right:auto">Admin</button>':''}</nav>`;};
 
 function alerts(){
   const a=[];
@@ -1491,23 +1491,42 @@ async function checkRemoteUpdates(){
 setInterval(checkRemoteUpdates,20000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkRemoteUpdates()});
 window.addEventListener('focus',()=>checkRemoteUpdates());
+const _getReadAlertKeys=()=>{try{return JSON.parse(localStorage.getItem('petro_read_alerts')||'[]')}catch(e){return[]}};
+const unreadAlerts=()=>{if(!S)return[];const seen=new Set(_getReadAlertKeys());return alerts().filter(x=>!seen.has(x.text))};
+const markAllAlertsRead=()=>{if(!S)return;try{localStorage.setItem('petro_read_alerts',JSON.stringify(alerts().map(x=>x.text)))}catch(e){}};
+const syncBellBadge=()=>{const b=$('#bell_btn');if(!b)return;const c=unreadAlerts().length;b.classList.toggle('has-alerts',c>0);const old=b.querySelector('.bell-cnt');if(c>0){if(old)old.textContent=c;else{const s=document.createElement('span');s.className='bell-cnt';s.textContent=c;b.appendChild(s)}}else if(old)old.remove()};
 const nav=()=>{
   notify();$('#out').onclick=logout;
   if($('#bell_btn'))$('#bell_btn').onclick=()=>{
     document.querySelector('.mm-overlay')?.remove();
-    const a=alerts();
+    const renderAlertModal=(showAll)=>{
+      const all=alerts();
+      const list=showAll?all:unreadAlerts();
+      ov.innerHTML=`<div class="mm-card" style="text-align:right;max-height:80vh;overflow:auto">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap">
+          <h3 style="margin:0;color:#b5121f">🔔 ${role==='dev'?'التنبيهات':'تنبيهات الصيانة'} (${list.length})</h3>
+          <div style="display:flex;gap:6px;align-items:center">
+            ${(!showAll&&list.length)?'<button type="button" id="bell_read_all" style="width:auto;margin:0;padding:5px 11px;border-radius:8px;border:none;background:#059669;color:#fff;font-size:12px;font-weight:800;cursor:pointer">قراءة الكل ✓</button>':''}
+            <button type="button" class="mm-cancel" style="width:auto;margin:0;padding:5px 12px">إغلاق</button>
+          </div>
+        </div>
+        ${list.length?list.map(x=>`<div style="background:${x.level==='late'?'#fef2f2':x.level==='stock'||x.level==='tool'?'#fff7ed':'#f8fafc'};border-right:4px solid ${x.level==='late'?'#dc2626':x.level==='soon'?'#f59e0b':x.level==='doc'?'#2563eb':'#b5121f'};border-radius:8px;padding:9px 11px;margin-bottom:8px;font-size:13px;font-weight:700;color:#0f172a">${esc(x.text)}</div>`).join(''):`<p style="text-align:center;color:var(--m);margin:16px 0">مفيش تنبيهات غير مقروءة ✓</p>${all.length?'<div style="text-align:center"><button type="button" id="bell_show_all" style="width:auto;margin:0;padding:5px 12px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;color:#334155;font-size:12px;font-weight:700;cursor:pointer">عرض التنبيهات السابقة ('+all.length+')</button></div>':''}`}
+      </div>`;
+      ov.querySelector('.mm-cancel').onclick=()=>ov.remove();
+      const ra=ov.querySelector('#bell_read_all');
+      if(ra)ra.onclick=()=>{
+        markAllAlertsRead();
+        syncBellBadge();
+        renderAlertModal(false);
+      };
+      const sa=ov.querySelector('#bell_show_all');
+      if(sa)sa.onclick=()=>renderAlertModal(true);
+    };
     const ov=document.createElement('div');
     ov.className='mm-overlay';
-    ov.innerHTML=`<div class="mm-card" style="text-align:right;max-height:80vh;overflow:auto">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
-        <h3 style="margin:0;color:#b5121f">🔔 ${role==='dev'?'التنبيهات':'تنبيهات الصيانة'} (${a.length})</h3>
-        <button type="button" class="mm-cancel" style="width:auto;margin:0;padding:5px 12px">إغلاق</button>
-      </div>
-      ${a.length?a.map(x=>`<div style="background:${x.level==='late'?'#fef2f2':x.level==='stock'||x.level==='tool'?'#fff7ed':'#f8fafc'};border-right:4px solid ${x.level==='late'?'#dc2626':x.level==='soon'?'#f59e0b':x.level==='doc'?'#2563eb':'#b5121f'};border-radius:8px;padding:9px 11px;margin-bottom:8px;font-size:13px;font-weight:700;color:#0f172a">${esc(x.text)}</div>`).join(''):'<p style="text-align:center;color:var(--m);margin:16px 0">مفيش تنبيهات حالياً ✓</p>'}
-    </div>`;
     document.body.appendChild(ov);
-    ov.querySelector('.mm-cancel').onclick=()=>ov.remove();
     ov.onclick=e=>{if(e.target===ov)ov.remove()};
+    renderAlertModal(false);
   };
   app.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{if(b.dataset.go==='')return home();cur=+b.dataset.go;frame=0;S.tab=0;car()});
   if(role=='dev'){$('#nb').onclick=()=>shop();$('#nu').onclick=suppliers;$('#na').onclick=audit;$('#ny').onclick=()=>payroll();$('#nx').onclick=prices;$('#npr').onclick=()=>pricingPage();$('#ng').onclick=()=>garage();$('#nadmin').onclick=adminPage;if($('#stools'))$('#stools').onclick=()=>toolsPage()}
@@ -2255,11 +2274,22 @@ function odoScanRegion(rgba, W, H, rx, ry, rW, rH, tapX, tapY){
   let best=null;
 
   // Test both polarities (dark digits on bright LCD & bright digits on dark LCD) with 2 sensitivities
+  const dilateV=(src)=>{
+    const out=new Uint8Array(N);
+    for(let y=0;y<rH;y++){
+      const o=y*rW, p=y>0?o-rW:o, n=y<rH-1?o+rW:o;
+      for(let x=0;x<rW;x++)out[o+x]=(src[o+x]|src[p+x]|src[n+x]);
+    }
+    return out;
+  };
+  const rawMask=new Uint8Array(N);
   const configs=[
-    {inv:false,bias:14},
-    {inv:false,bias:26},
-    {inv:true,bias:16},
-    {inv:true,bias:28}
+    {inv:false,bias:8,dv:true},
+    {inv:false,bias:13,dv:true},
+    {inv:false,bias:19,dv:false},
+    {inv:true,bias:10,dv:true},
+    {inv:true,bias:18,dv:true},
+    {inv:true,bias:24,dv:false}
   ];
   for(const cfg of configs){
     for(let y=0;y<rH;y++){
@@ -2270,22 +2300,23 @@ function odoScanRegion(rgba, W, H, rx, ry, rW, rH, tapX, tapY){
         const cnt=(y1-y0)*(x1-x0);
         const mean=(ii[r1+x1]-ii[r0+x1]-ii[r1+x0]+ii[r0+x0])/cnt;
         const v=gs[gOff+x];
-        mask[gOff+x]=cfg.inv?(v>mean+cfg.bias?1:0):(v<mean-cfg.bias?1:0);
+        rawMask[gOff+x]=cfg.inv?(v>mean+cfg.bias?1:0):(v<mean-cfg.bias?1:0);
       }
     }
-    const comps=odoFindComponents(mask,rW,rH,minH,maxH);
+    const useMask=cfg.dv?dilateV(rawMask):rawMask;
+    const comps=odoFindComponents(useMask,rW,rH,minH,maxH);
     const rows=odoGroupDigitRows(comps);
     for(const row of rows){
       let str='', sumP=0, minX=rW, maxX=0, minY=rH, maxY=0;
       const hs=[];
       for(const c of row){
-        const res=odoPredictProb(mask,rW,rH,c.x0,c.x1,c.y0,c.y1);
+        const res=odoPredictProb(useMask,rW,rH,c.x0,c.x1,c.y0,c.y1);
         str+=res.d;sumP+=res.p;hs.push(c.h);
         if(c.x0<minX)minX=c.x0;if(c.x1>maxX)maxX=c.x1;
         if(c.y0<minY)minY=c.y0;if(c.y1>maxY)maxY=c.y1;
       }
       const avgP=sumP/row.length;
-      if(avgP<0.52)continue;
+      if(avgP<0.38)continue;
       const meanH=hs.reduce((a,b)=>a+b,0)/hs.length;
       const varH=hs.reduce((a,b)=>a+Math.abs(b-meanH)/meanH,0)/hs.length;
       const cxRow=rx+(minX+maxX)/2, cyRow=ry+(minY+maxY)/2;
@@ -2306,7 +2337,7 @@ function odoScanRegion(rgba, W, H, rx, ry, rW, rH, tapX, tapY){
           if(sy<0||sy>=rH)continue;
           for(let x=0;x<bw;x++){
             const sx=bx-rx+x;
-            if(sx>=0&&sx<rW)cropMask[y*bw+x]=mask[sy*rW+sx];
+            if(sx>=0&&sx<rW)cropMask[y*bw+x]=useMask[sy*rW+sx];
           }
         }
         best={str,num:parseInt(str,10),avgP,score,box:{x:bx,y:by,w:bw,h:bh},digits,cropMask,rx,ry,rW,rH};
