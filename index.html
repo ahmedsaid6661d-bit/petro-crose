@@ -2027,56 +2027,7 @@ function licensesPage(filter=''){
       toast('بدأ تنزيل الصورة','ok');
     }
   });
-  if(!dev){
-    const _c=window.can||(()=>false);
-    const mainEl=$('main');
-    if(_c('odo')&&mainEl){
-      mainEl.insertAdjacentHTML('beforeend',`<div class="box" id="drv_odo"><h2>📸 صور العداد (تحديث تلقائي)</h2><p style="margin:0 0 8px;color:var(--m);font-size:13px">صوّر عداد العربية بوضوح والتطبيق هيقرا الأرقام ويحدّث العداد الحالي ويبعت إشعار للأدمن.</p><div class="odo-actions"><label for="d_odo_file" class="odo-cam-btn" id="d_odo_cam">📷 صوّر العداد بالكاميرا</label><label for="d_odo_gal" class="odo-gal-btn" id="d_odo_gal_btn">🖼 اختيار من المعرض</label><input type="file" id="d_odo_file" accept="image/*" capture="environment" style="position:fixed;left:-9999px;opacity:0;width:1px;height:1px"><input type="file" id="d_odo_gal" accept="image/*" style="position:fixed;left:-9999px;opacity:0;width:1px;height:1px"></div><img id="d_odo_img" class="odo-preview" alt="صورة العداد"><div id="d_odo_st" class="odo-status"></div><div class="odo-res"><label style="flex:1;min-width:160px">العداد الحالي (كم) <input id="d_odo_val" type="number" min="0" value="${c.km!==''&&c.km!=null?c.km:''}" style="width:100%;font-size:18px;font-weight:800"></label><button type="button" id="d_odo_save" style="background:#059669">حفظ وتحديث العداد</button></div></div>`);
-      const setSt=(txt,cls='')=>{const el=$('#d_odo_st');if(el){el.style.display='block';el.className='odo-status'+(cls?' '+cls:'');el.textContent=txt}};
-      const loadT=()=>new Promise((res,rej)=>{if(window.Tesseract)return res(window.Tesseract);const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';sc.onload=()=>res(window.Tesseract);sc.onerror=()=>rej(new Error('تعذّر تحميل قارئ الأرقام'));document.head.appendChild(sc)});
-      const applyDrvKm=async num=>{
-        c.km=num;
-        const uLbl=window.curUserLabel?window.curUserLabel():'سائق';
-        lg((c.plate||c.name)+': تصوير العداد = '+num.toLocaleString()+' كم');
-        save('both');
-        if(typeof sendRemotePush==='function')sendRemotePush('تحديث عداد — Petro Crose',`${uLbl} صوّر عداد ${c.name||('عربية '+(cur+1))} (${c.plate||'-'}) — العداد الحالي بقى ${num.toLocaleString()} كم`,true);
-        toast(`اتحدّث العداد: ${num.toLocaleString()} كم ✓`,'ok');
-        car();
-      };
-      const readDrv=async file=>{
-        if(!file)return;
-        const url=URL.createObjectURL(file);$('#d_odo_img').src=url;$('#d_odo_img').style.display='block';
-        setSt('جاري قراءة أرقام العداد...');
-        try{
-          const T=await loadT();
-          const bmp=await new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=()=>rej(new Error('تعذّر فتح الصورة'));im.src=url});
-          const sc=Math.min(1,1200/Math.max(1,bmp.width)),cv=document.createElement('canvas');
-          cv.width=Math.round(bmp.width*sc);cv.height=Math.round(bmp.height*sc);
-          const cx=cv.getContext('2d');cx.drawImage(bmp,0,0,cv.width,cv.height);
-          const id=cx.getImageData(0,0,cv.width,cv.height),d=id.data;
-          let sum=0;for(let i=0;i<d.length;i+=4)sum+=0.299*d[i]+0.587*d[i+1]+0.114*d[i+2];
-          const darkBg=sum/(d.length/4)<110;
-          for(let i=0;i<d.length;i+=4){let g=0.299*d[i]+0.587*d[i+1]+0.114*d[i+2];if(darkBg)g=255-g;const v=g>145?255:(g<85?0:g);d[i]=d[i+1]=d[i+2]=v}
-          cx.putImageData(id,0,0);
-          const {data}=await T.recognize(cv,'eng',{tessedit_char_whitelist:'0123456789'});
-          const ms=((data&&data.text)||'').match(/\d{4,7}/g)||[];
-          const nums=ms.map(s=>parseInt(s,10)).filter(n=>n>0&&n<9999999);
-          if(!nums.length){setSt('ما قدرتش أقرا أرقام واضحة — جرّب صورة أوضح أو اكتب الرقم يدوي.','err');return}
-          const curKm=c.km!==''&&c.km!=null?+c.km:0;
-          const best=nums.find(n=>curKm>0&&n>=curKm&&n-curKm<=5000)||nums.sort((a,b)=>String(b).length-String(a).length)[0];
-          $('#d_odo_val').value=best;
-          if(curKm===0||(best>=curKm&&best-curKm<=3000)){await applyDrvKm(best)}
-          else{setSt(`اتقرا ${best.toLocaleString()} كم (الحالي ${curKm.toLocaleString()} كم). لو صح اضغط حفظ وتحديث.`,'warn')}
-        }catch(ex){setSt('خطأ في قراءة الصورة: '+(ex.message||''),'err')}
-      };
-      if($('#drv_odo_top'))$('#drv_odo_top').addEventListener('click',()=>{const bx=$('#drv_odo');if(bx)bx.scrollIntoView({behavior:'smooth',block:'center'})});
-      $('#d_odo_file').onchange=e=>readDrv(e.target.files[0]);
-      $('#d_odo_gal').onchange=e=>readDrv(e.target.files[0]);
-      $('#d_odo_save').onclick=async()=>{const v=$('#d_odo_val').value;if(v===''||isNaN(+v)||+v<0)return toast('اكتب رقم صحيح','err');await applyDrvKm(Math.round(+v))};
-    }
-    if(!_c('next_maint')){const oldEl=$('#old');if(oldEl)oldEl.style.display='none'}
-    return;
-  }
+  if(!dev)return;
   app.querySelectorAll('[data-li]').forEach(inp=>inp.onchange=()=>{
     const ci=+inp.dataset.li,k=inp.dataset.lk;
     S.cars[ci][k]=inp.value;
@@ -2231,7 +2182,56 @@ function car(){
     const dKm=(list.find(x=>x.km!==''&&x.km!=null)||{}).km??c.km;
     invoice(`فاتورة صيانة عربية (${dLbl})`,body,()=>car(),{recvTechs:techs,mgrName:'أحمد كمال',vehInfo:{driver:dDrv,plate:c.plate||carLabel,km:dKm}});
   });
-  if(!dev)return;
+  if(!dev){
+    const _c=window.can||(()=>false);
+    const mainEl=$('main');
+    if(_c('odo')&&mainEl){
+      mainEl.insertAdjacentHTML('beforeend',`<div class="box" id="drv_odo"><h2>📸 صور العداد (تحديث تلقائي)</h2><p style="margin:0 0 8px;color:var(--m);font-size:13px">صوّر عداد العربية بوضوح والتطبيق هيقرا الأرقام ويحدّث العداد الحالي ويبعت إشعار للأدمن.</p><div class="odo-actions"><label for="d_odo_file" class="odo-cam-btn" id="d_odo_cam">📷 صوّر العداد بالكاميرا</label><label for="d_odo_gal" class="odo-gal-btn" id="d_odo_gal_btn">🖼 اختيار من المعرض</label><input type="file" id="d_odo_file" accept="image/*" capture="environment" style="position:fixed;left:-9999px;opacity:0;width:1px;height:1px"><input type="file" id="d_odo_gal" accept="image/*" style="position:fixed;left:-9999px;opacity:0;width:1px;height:1px"></div><img id="d_odo_img" class="odo-preview" alt="صورة العداد"><div id="d_odo_st" class="odo-status"></div><div class="odo-res"><label style="flex:1;min-width:160px">العداد الحالي (كم) <input id="d_odo_val" type="number" min="0" value="${c.km!==''&&c.km!=null?c.km:''}" style="width:100%;font-size:18px;font-weight:800"></label><button type="button" id="d_odo_save" style="background:#059669">حفظ وتحديث العداد</button></div></div>`);
+      const setSt=(txt,cls='')=>{const el=$('#d_odo_st');if(el){el.style.display='block';el.className='odo-status'+(cls?' '+cls:'');el.textContent=txt}};
+      const loadT=()=>new Promise((res,rej)=>{if(window.Tesseract)return res(window.Tesseract);const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';sc.onload=()=>res(window.Tesseract);sc.onerror=()=>rej(new Error('تعذّر تحميل قارئ الأرقام'));document.head.appendChild(sc)});
+      const applyDrvKm=async num=>{
+        c.km=num;
+        const uLbl=window.curUserLabel?window.curUserLabel():'سائق';
+        lg((c.plate||c.name)+': تصوير العداد = '+num.toLocaleString()+' كم');
+        save('both');
+        if(typeof sendRemotePush==='function')sendRemotePush('تحديث عداد — Petro Crose',`${uLbl} صوّر عداد ${c.name||('عربية '+(cur+1))} (${c.plate||'-'}) — العداد الحالي بقى ${num.toLocaleString()} كم`,true);
+        toast(`اتحدّث العداد: ${num.toLocaleString()} كم ✓`,'ok');
+        car();
+      };
+      const readDrv=async file=>{
+        if(!file)return;
+        const url=URL.createObjectURL(file);$('#d_odo_img').src=url;$('#d_odo_img').style.display='block';
+        setSt('جاري قراءة أرقام العداد...');
+        try{
+          const T=await loadT();
+          const bmp=await new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=()=>rej(new Error('تعذّر فتح الصورة'));im.src=url});
+          const sc=Math.min(1,1200/Math.max(1,bmp.width)),cv=document.createElement('canvas');
+          cv.width=Math.round(bmp.width*sc);cv.height=Math.round(bmp.height*sc);
+          const cx=cv.getContext('2d');cx.drawImage(bmp,0,0,cv.width,cv.height);
+          const id=cx.getImageData(0,0,cv.width,cv.height),d=id.data;
+          let sum=0;for(let i=0;i<d.length;i+=4)sum+=0.299*d[i]+0.587*d[i+1]+0.114*d[i+2];
+          const darkBg=sum/(d.length/4)<110;
+          for(let i=0;i<d.length;i+=4){let g=0.299*d[i]+0.587*d[i+1]+0.114*d[i+2];if(darkBg)g=255-g;const v=g>145?255:(g<85?0:g);d[i]=d[i+1]=d[i+2]=v}
+          cx.putImageData(id,0,0);
+          const {data}=await T.recognize(cv,'eng',{tessedit_char_whitelist:'0123456789'});
+          const ms=((data&&data.text)||'').match(/\d{4,7}/g)||[];
+          const nums=ms.map(s=>parseInt(s,10)).filter(n=>n>0&&n<9999999);
+          if(!nums.length){setSt('ما قدرتش أقرا أرقام واضحة — جرّب صورة أوضح أو اكتب الرقم يدوي.','err');return}
+          const curKm=c.km!==''&&c.km!=null?+c.km:0;
+          const best=nums.find(n=>curKm>0&&n>=curKm&&n-curKm<=5000)||nums.sort((a,b)=>String(b).length-String(a).length)[0];
+          $('#d_odo_val').value=best;
+          if(curKm===0||(best>=curKm&&best-curKm<=3000)){await applyDrvKm(best)}
+          else{setSt(`اتقرا ${best.toLocaleString()} كم (الحالي ${curKm.toLocaleString()} كم). لو صح اضغط حفظ وتحديث.`,'warn')}
+        }catch(ex){setSt('خطأ في قراءة الصورة: '+(ex.message||''),'err')}
+      };
+      if($('#drv_odo_top'))$('#drv_odo_top').addEventListener('click',()=>{const bx=$('#drv_odo');if(bx)bx.scrollIntoView({behavior:'smooth',block:'center'})});
+      $('#d_odo_file').onchange=e=>readDrv(e.target.files[0]);
+      $('#d_odo_gal').onchange=e=>readDrv(e.target.files[0]);
+      $('#d_odo_save').onclick=async()=>{const v=$('#d_odo_val').value;if(v===''||isNaN(+v)||+v<0)return toast('اكتب رقم صحيح','err');await applyDrvKm(Math.round(+v))};
+    }
+    if(!_c('next_maint')){const oldEl=$('#old');if(oldEl)oldEl.style.display='none'}
+    return;
+  }
 
   app.querySelectorAll('[data-c]').forEach(i=>i.onchange=async()=>{
     if(i.dataset.c=='km'&&c.km!==''&&i.value!==''&&(+i.value<+c.km||i.value-c.km>2000)&&!await askConfirm(`العداد كان ${c.km} وإنت كاتب ${i.value}. متأكد؟`)){i.value=c.km;return}
