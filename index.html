@@ -5,6 +5,10 @@ body:before{content:"";position:fixed;inset:0;background:url(data:image/jpeg;bas
 header{display:flex;gap:14px;align-items:center;padding:12px 28px;background:linear-gradient(100deg,var(--d),var(--r));color:#fff;position:relative}header img{height:58px;background:#fff;border-radius:50%}header h1{margin:0;font-size:22px;flex:1}header h1 small{font-size:13px;font-weight:500;opacity:.92}
 @keyframes bellGlow{0%,100%{box-shadow:0 2px 8px rgba(0,0,0,.25),0 0 0 0 rgba(239,68,68,0);border-color:#ffffff44}50%{box-shadow:0 2px 12px rgba(239,68,68,.55),0 0 0 3px rgba(239,68,68,.35);border-color:#fca5a5}}
 @keyframes bellSwing{0%,55%,100%{transform:rotate(0deg)}10%{transform:rotate(18deg)}20%{transform:rotate(-15deg)}30%{transform:rotate(11deg)}40%{transform:rotate(-8deg)}48%{transform:rotate(4deg)}}
+.odo-box{width:230px;margin:8px auto 0;border:2.5px solid #991b1b;border-radius:12px;overflow:hidden;text-align:center;background:#fff;box-shadow:0 4px 12px rgba(0,0,0,.1)}
+.odo-box .top{background:linear-gradient(135deg,#7f1d1d,#b5121f);color:#fff;font-size:12px;font-weight:800;padding:4px 10px;letter-spacing:.3px}
+.odo-box .num{font-size:26px;font-weight:900;padding:7px 12px;color:#0f172a;direction:ltr;display:flex;align-items:baseline;justify-content:center;gap:6px;letter-spacing:1px}
+.odo-box .num small{font-size:13px;font-weight:800;opacity:.85;direction:rtl}
 .bell-btn{position:relative;display:inline-flex;align-items:center;gap:6px;background:#0f172a;color:#fff;border:1.5px solid #ffffff44;border-radius:999px;padding:5px 11px;min-height:36px;font-size:12px;font-weight:800;cursor:pointer;margin:0;box-shadow:0 2px 8px rgba(0,0,0,.25)}
 .bell-btn:hover{background:#1e293b}
 .bell-btn svg{display:block;transform-origin:12px 3px}
@@ -608,6 +612,7 @@ const head=()=>{const _c=window.can||(k=>role=='dev');const _up=window.userProf|
 function alerts(){
   const a=[];
   const isDev=role==='dev';
+  if(isDev&&S.odoNotifs&&S.odoNotifs.length){S.odoNotifs.forEach(x=>{if(x&&x.text)a.push({level:'odo',key:x.key||x.text,text:x.text})});}
   const allowCar=(!isDev&&window.userProf&&window.userProf.allowed_car!=null)?+window.userProf.allowed_car:null;
   S.cars.forEach((c,i)=>{
     if(allowCar!==null&&i!==allowCar)return;
@@ -1510,7 +1515,7 @@ const nav=()=>{
             <button type="button" class="mm-cancel" style="width:auto;margin:0;padding:5px 12px">إغلاق</button>
           </div>
         </div>
-        ${list.length?list.map(x=>`<div style="background:${x.level==='late'?'#fef2f2':x.level==='stock'||x.level==='tool'?'#fff7ed':'#f8fafc'};border-right:4px solid ${x.level==='late'?'#dc2626':x.level==='soon'?'#f59e0b':x.level==='doc'?'#2563eb':'#b5121f'};border-radius:8px;padding:9px 11px;margin-bottom:8px;font-size:13px;font-weight:700;color:#0f172a">${esc(x.text)}</div>`).join(''):`<p style="text-align:center;color:var(--m);margin:16px 0">مفيش تنبيهات غير مقروءة ✓</p>${all.length?'<div style="text-align:center"><button type="button" id="bell_show_all" style="width:auto;margin:0;padding:5px 12px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;color:#334155;font-size:12px;font-weight:700;cursor:pointer">عرض التنبيهات السابقة ('+all.length+')</button></div>':''}`}
+        ${list.length?list.map(x=>`<div style="background:${x.level==='late'?'#fef2f2':x.level==='odo'?'#ecfdf5':x.level==='stock'||x.level==='tool'?'#fff7ed':'#f8fafc'};border-right:4px solid ${x.level==='late'?'#dc2626':x.level==='odo'?'#059669':x.level==='soon'?'#f59e0b':x.level==='doc'?'#2563eb':'#b5121f'};border-radius:8px;padding:9px 11px;margin-bottom:8px;font-size:13px;font-weight:700;color:#0f172a">${esc(x.text)}</div>`).join(''):`<p style="text-align:center;color:var(--m);margin:16px 0">مفيش تنبيهات غير مقروءة ✓</p>${all.length?'<div style="text-align:center"><button type="button" id="bell_show_all" style="width:auto;margin:0;padding:5px 12px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;color:#334155;font-size:12px;font-weight:700;cursor:pointer">عرض التنبيهات السابقة ('+all.length+')</button></div>':''}`}
       </div>`;
       ov.querySelector('.mm-cancel').onclick=()=>ov.remove();
       const ra=ov.querySelector('#bell_read_all');
@@ -1897,7 +1902,7 @@ function adminPage(){
   };
   $('#ap_reset_sent').onclick=()=>{setLocalSent([]);S.sent=[];save('private');notify();toast('هيبعت كل التنبيهات النشطة من تاني','ok')};
   // ====== إدارة السواقين والـ Users والصلاحيات ======
-  $('main').insertAdjacentHTML('beforeend',`<div class="box" id="usr_mgr" style="margin-top:16px"><h2>👥 إدارة السواقين والـ Users (الصلاحيات)</h2><p style="margin:0 0 10px;color:var(--m);font-size:13px">أضف أي حساب جديد من <b>Supabase → Authentication → Users → Add user</b>، وبعدها دوس <b>تحديث القائمة</b> وحدّد اسمه والعربية والصلاحيات اللي تظهرله.</p><button type="button" id="um_load" style="background:#1d2229">تحديث قائمة الـ Users</button><div id="um_list" style="margin-top:12px"></div></div>`);
+  $('main').insertAdjacentHTML('beforeend',`<div class="box" id="usr_mgr" style="margin-top:16px"><h2>👥 إدارة السواقين والـ Users (الصلاحيات)</h2><button type="button" id="um_load" style="background:#1d2229">تحديث قائمة الـ Users</button><div id="um_list" style="margin-top:12px"></div></div>`);
   const loadUsersMgr=async()=>{
     const box=$('#um_list');if(!box)return;
     box.innerHTML='<small style="color:var(--m)">جاري تحميل المستخدمين...</small>';
@@ -2115,7 +2120,7 @@ function licensesPage(filter=''){
 
 
 // ====== شبكة عصبية محلية خفيفة لقراءة الأرقام (~33KB، أوفلاين، <2ms) ======
-// ===== AI Odometer Reader (Supabase Edge Function: read-odo -> Gemini Vision) =====
+// ===== Odometer Reader (Supabase Edge Function: read-odo) =====
 function attachOdoCropReader(prefix, file, curKm, onRead, onStatus){
   const wrap=$('#'+prefix+'wrap'),cv=$('#'+prefix+'cv'),bw=$('#'+prefix+'bw');
   const bwRow=$('#'+prefix+'bwrow'),rBtn=$('#'+prefix+'read'),cfmBtn=$('#'+prefix+'cfm');
@@ -2138,10 +2143,10 @@ function attachOdoCropReader(prefix, file, curKm, onRead, onStatus){
 
     const runAi=async()=>{
       if(!sb){
-        if(onStatus)onStatus('⚠️ لازم تكون متصل بـ Supabase عشان القراءة بالذكاء الاصطناعي — اكتب الرقم بإيدك تحت.','warn');
+        if(onStatus)onStatus('⚠️ لازم تكون متصل بالسيرفر عشان قراءة العداد — اكتب الرقم بإيدك تحت.','warn');
         return;
       }
-      if(onStatus)onStatus('🤖 جاري قراءة العداد بالذكاء الاصطناعي...','info');
+      if(onStatus)onStatus('جاري قراءة العداد...','info');
       if(cfmBtn){cfmBtn.disabled=true;cfmBtn.textContent='جاري القراءة...'}
       const t0=performance.now();
       try{
@@ -2183,7 +2188,7 @@ function attachOdoCropReader(prefix, file, curKm, onRead, onStatus){
 
     if(rBtn){
       rBtn.style.display='inline-flex';
-      rBtn.textContent='🔄 إعادة القراءة بالـ AI';
+      rBtn.textContent='🔄 إعادة القراءة';
       rBtn.onclick=runAi;
     }
     runAi();
@@ -2191,16 +2196,40 @@ function attachOdoCropReader(prefix, file, curKm, onRead, onStatus){
   img.src=url;
 }
 
+
+const _normAr=s=>String(s||'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/\s+/g,' ').trim().toLowerCase();
+const CAR_MAINT_GROUPS={
+  0:['زيت دبل','فلتر زيت دبل','فلتر حشو دبل','فلتر جاز دبل','فلتر تكييف دبل','فلتر هواء دبل','تشحيم','تنظيف فلتر هواء'],
+  1:['زيت دبل','فلتر زيت دبل','فلتر حشو دبل','فلتر جاز دبل','فلتر تكييف دبل','فلتر هواء دبل','تشحيم','تنظيف فلتر هواء'],
+  2:['زيت دبل','فلتر زيت دبل','فلتر حشو دبل','فلتر جاز دبل','فلتر تكييف دبل','فلتر هواء دبل','تشحيم','تنظيف فلتر هواء'],
+  3:['زيت ملاكي','فلتر زيت اوبترا','فلتر تكييف اوبترا','فلتر هواء اوبترا','تنظيف فلتر هواء'],
+  4:['زيت ملاكي','فلتر زيت اوبترا','فلتر تكييف اوبترا','فلتر هواء اوبترا','تنظيف فلتر هواء'],
+  5:['زيت ملاكي','فلتر زيت اوبترا','فلتر تكييف اوبترا','فلتر هواء اوبترا','تنظيف فلتر هواء'],
+  6:['زيت ملاكي','فلتر زيت النترا','فلتر تكييف النترا','فلتر هواء النترا','تنظيف فلتر هواء'],
+  7:['زيت ملاكي','فلتر زيت النترا','فلتر تكييف النترا','فلتر هواء النترا','تنظيف فلتر هواء'],
+  8:['زيت دبل','فلتر زيت جامبو','فلتر جاز جامبو','فلتر كاركه جامبو'],
+  9:['زيت دبل','فلتر زيت جامبو','فلتر جاز جامبو','فلتر كاركه جامبو'],
+};
+const partsForCar=(idx)=>{
+  const list=CAR_MAINT_GROUPS[idx];
+  if(!list)return S.parts;
+  const want=list.map(_normAr);
+  const out=S.parts.filter(p=>{
+    const pn=_normAr(p.n);
+    return want.some(w=>pn===w||pn.includes(w)||w.includes(pn));
+  });
+  return out.length?out:S.parts;
+};
 function car(){
   clearInterval(spin);const c=S.cars[cur],dev=role=='dev',carIdx=cur;
   c.hist||=S.parts.filter(p=>c.log[p.id]).map(p=>({id:p.id,n:p.n,...c.log[p.id],note:''}));
   const _drvOdoBtn=(!dev&&window.can&&window.can('odo'))?'<label for="d_odo_file" id="drv_odo_top" style="background:#b5121f;color:#fff;border:none;border-radius:10px;padding:9px 14px;font-size:13.5px;font-weight:800;margin:0;white-space:nowrap;cursor:pointer;display:inline-flex;align-items:center;gap:4px">📸 صور العداد</label>':'';
-  app.innerHTML=head()+`<main><div class="row" style="align-items:center"><h2>${esc(c.name||'عربية '+(cur+1))}</h2>${plate(c)}${_drvOdoBtn}</div><div class="view">${c.imgs.length?'<img id="v" alt="">':`<img src="${carFallback(cur)}" alt="">`}</div>${c.imgs.length>1?'<p>اسحب على الصورة علشان تلف العربية</p>':''}
-  <div class="box row">${dev?`<label style="width:100%">اسم / موديل العربية <input data-c="name" placeholder="اسم / موديل العربية" value="${esc(c.name)}" style="width:100%"></label><label style="width:100%">حروف السيارة (حروف وأرقام) <input data-c="plate" placeholder="مثال: ك ط ل _7869" value="${esc(c.plate)}" style="width:100%"></label>`:''}${dev?`<label>العداد الحالي <input data-c="km" type="number" min="0" value="${c.km}"></label>`:`<h3>العداد الحالي: ${c.km!==''?(+c.km).toLocaleString()+' كم':'لسه متسجلش'}</h3>`}</div>
-  ${dev?`<div class="row tabs"><button id="t1">الصيانات اللي اتعملت قبل كده</button><button id="t2">إضافة صيانة دلوقتي</button><button id="t3">📸 صور العداد</button></div><div class="box" id="now"><h2>إضافة صيانة دلوقتي</h2><div id="mm_bar" class="mm-bar new"></div><div class="row"><div class="picks">${S.parts.map(p=>`<div class="pick-card" data-pcard="${p.id}"><label class="pick-head"><span class="pick-head-l"><input type="checkbox" class="hp" value="${p.id}" data-pn="${esc(p.n)}"> ${esc(p.n)}</span><span class="pick-head-r"><input type="number" data-q="${p.id}" value="1" min="0.1" step="any" style="width:68px;margin:0" title="الكمية (${unitOf(p)})"><small style="color:var(--m)">${unitOf(p)}</small></span></label><div class="hp-tbox" data-tbox="${p.id}" hidden><small>اختار الفني اللي عمل الصيانة:</small><div class="tech-picks">${TECHS.map(n=>`<label class="tech-chip"><input type="checkbox" class="hp-pt" data-pt="${p.id}" value="${n}"> ${n}</label>`).join('')}</div></div></div>`).join('')}</div><label>السائق (إجباري) <select id="hd_drv"><option value="">-- اختار السائق --</option>${(()=>{const ds=[...new Set(S.cars.map(cc=>(cc.driver||'').trim()).filter(Boolean))];return ds.map(d=>`<option value="${esc(d)}" ${d===(c.driver||'').trim()?'selected':''}>${esc(d)}</option>`).join('')})()}<option value="__new__">➕ سواق آخر</option></select></label><input id="hd_drv_new" placeholder="اكتب اسم السائق" style="display:none"><label>العداد وقتها <input id="hk" type="number" min="0"></label><input id="hd" type="date"><input id="hn" placeholder="ملاحظات"><button id="ha">تم</button></div><hr style="border:none;border-top:1px solid #e5e7eb;margin:16px 0"><h3 style="margin:0 0 10px;font-size:15px;color:var(--r)">📦 صيانة من المخزون (قطعة إضافية)</h3><div class="row"><select id="ms_part"><option value="">-- اختار صنف من المخزون --</option><option value="__custom__">➕ صنف جديد</option>${S.parts.map(p=>{const q=(S.moves||[]).filter(m=>m.id==p.id).reduce((t,m)=>t+m.q,0);return`<option value="${esc(p.id)}">${esc(p.n)} (الرصيد: ${q} ${unitOf(p)})</option>`}).join('')}</select><input id="ms_new" placeholder="اسم القطعة (مثلاً: إكصدام)" style="display:none"><input id="ms_qty" type="number" min="0.1" step="any" value="1" style="width:82px" placeholder="الكمية"><span id="ms_u" class="unit-pill">قطعة</span><input id="ms_km" type="number" min="0" placeholder="العداد (كم)" value="${c.km||''}"><input id="ms_date" type="date" value="${today()}"><input id="ms_cost" type="number" min="0" placeholder="التكلفة (اختياري)"><label>السائق (إجباري) <select id="ms_drv"><option value="">-- اختار السائق --</option>${(()=>{const ds=[...new Set(S.cars.map(cc=>(cc.driver||'').trim()).filter(Boolean))];return ds.map(d=>`<option value="${esc(d)}" ${d===(c.driver||'').trim()?'selected':''}>${esc(d)}</option>`).join('')})()}<option value="__new__">➕ سواق آخر</option></select></label><input id="ms_drv_new" placeholder="اكتب اسم السائق" style="display:none"><input id="ms_note" placeholder="ملاحظات"><div style="width:100%"><strong style="font-size:13px">مين اللي عمل الصيانة؟</strong><div class="tech-picks">${TECHS.map(n=>`<label class="tech-chip"><input type="checkbox" class="ms-tech" value="${n}"> ${n}</label>`).join('')}</div></div><button id="ms_add" style="background:#1d2229">سجّل واخصم من المخزون</button></div></div>`:''}
+  app.innerHTML=head()+`<main><div class="row" style="align-items:center"><h2>${esc(c.name||'عربية '+(cur+1))}</h2><div style="display:flex;flex-direction:column;align-items:center;gap:2px">${plate(c)}<div class="odo-box"><div class="top">العداد الحالي</div><div class="num">${c.km!==''&&c.km!=null?(+c.km).toLocaleString()+' <small>كم</small>':'<small>لسه متسجلش</small>'}</div></div></div>${_drvOdoBtn}</div><div class="view">${c.imgs.length?'<img id="v" alt="">':`<img src="${carFallback(cur)}" alt="">`}</div>${c.imgs.length>1?'<p>اسحب على الصورة علشان تلف العربية</p>':''}
+  <div class="box row">${dev?`<label style="width:100%">اسم / موديل العربية <input data-c="name" placeholder="اسم / موديل العربية" value="${esc(c.name)}" style="width:100%"></label><label style="width:100%">حروف السيارة (حروف وأرقام) <input data-c="plate" placeholder="مثال: ك ط ل _7869" value="${esc(c.plate)}" style="width:100%"></label>`:''}${dev?`<label>العداد الحالي <input data-c="km" type="number" min="0" value="${c.km}"></label>`:``}</div>
+  ${dev?`<div class="row tabs"><button id="t1">الصيانات اللي اتعملت قبل كده</button><button id="t2">إضافة صيانة دلوقتي</button><button id="t3">📸 صور العداد</button></div><div class="box" id="now"><h2>إضافة صيانة دلوقتي</h2><div id="mm_bar" class="mm-bar new"></div><div class="row"><div class="picks">${partsForCar(cur).map(p=>`<div class="pick-card" data-pcard="${p.id}"><label class="pick-head"><span class="pick-head-l"><input type="checkbox" class="hp" value="${p.id}" data-pn="${esc(p.n)}"> ${esc(p.n)}</span><span class="pick-head-r"><input type="number" data-q="${p.id}" value="1" min="0.1" step="any" style="width:68px;margin:0" title="الكمية (${unitOf(p)})"><small style="color:var(--m)">${unitOf(p)}</small></span></label><div class="hp-tbox" data-tbox="${p.id}" hidden><small>اختار الفني اللي عمل الصيانة:</small><div class="tech-picks">${TECHS.map(n=>`<label class="tech-chip"><input type="checkbox" class="hp-pt" data-pt="${p.id}" value="${n}"> ${n}</label>`).join('')}</div></div></div>`).join('')}</div><label>السائق (إجباري) <select id="hd_drv"><option value="">-- اختار السائق --</option>${(()=>{const ds=[...new Set(S.cars.map(cc=>(cc.driver||'').trim()).filter(Boolean))];return ds.map(d=>`<option value="${esc(d)}" ${d===(c.driver||'').trim()?'selected':''}>${esc(d)}</option>`).join('')})()}<option value="__new__">➕ سواق آخر</option></select></label><input id="hd_drv_new" placeholder="اكتب اسم السائق" style="display:none"><label>العداد وقتها <input id="hk" type="number" min="0"></label><input id="hd" type="date"><input id="hn" placeholder="ملاحظات"><button id="ha">تم</button></div><hr style="border:none;border-top:1px solid #e5e7eb;margin:16px 0"><h3 style="margin:0 0 10px;font-size:15px;color:var(--r)">📦 صيانة من المخزون (قطعة إضافية)</h3><div class="row"><input id="ms_search" placeholder="🔍 ابحث في المخزون بالاسم..." style="width:100%;margin-bottom:6px"><select id="ms_part"><option value="">-- اختار صنف من المخزون --</option><option value="__custom__">➕ صنف جديد</option>${S.parts.map(p=>{const q=(S.moves||[]).filter(m=>m.id==p.id).reduce((t,m)=>t+m.q,0);return`<option value="${esc(p.id)}">${esc(p.n)} (الرصيد: ${q} ${unitOf(p)})</option>`}).join('')}</select><input id="ms_new" placeholder="اسم القطعة (مثلاً: إكصدام)" style="display:none"><input id="ms_qty" type="number" min="0.1" step="any" value="1" style="width:82px" placeholder="الكمية"><span id="ms_u" class="unit-pill">قطعة</span><input id="ms_km" type="number" min="0" placeholder="العداد (كم)" value="${c.km||''}"><input id="ms_date" type="date" value="${today()}"><input id="ms_cost" type="number" min="0" placeholder="التكلفة (اختياري)"><label>السائق (إجباري) <select id="ms_drv"><option value="">-- اختار السائق --</option>${(()=>{const ds=[...new Set(S.cars.map(cc=>(cc.driver||'').trim()).filter(Boolean))];return ds.map(d=>`<option value="${esc(d)}" ${d===(c.driver||'').trim()?'selected':''}>${esc(d)}</option>`).join('')})()}<option value="__new__">➕ سواق آخر</option></select></label><input id="ms_drv_new" placeholder="اكتب اسم السائق" style="display:none"><input id="ms_note" placeholder="ملاحظات"><div style="width:100%"><strong style="font-size:13px">مين اللي عمل الصيانة؟</strong><div class="tech-picks">${TECHS.map(n=>`<label class="tech-chip"><input type="checkbox" class="ms-tech" value="${n}"> ${n}</label>`).join('')}</div></div><button id="ms_add" style="background:#1d2229">سجّل واخصم من المخزون</button></div></div>`:''}
   <div class="box" id="odo" hidden>
     <h2>📸 صور العداد (تحديث تلقائي)</h2>
-    <p style="margin:0 0 8px;color:var(--m);font-size:13px">صوّر العداد واضغط <strong>بصباعك ضغطة واحدة على الرقم</strong> هيقراه فوراً (أو اكتبه بإيدك تحت).</p>
+    
     <div class="odo-actions">
       <button type="button" class="odo-cam-btn" id="odo_cam">📷 صوّر العداد بالكاميرا</button>
       <button type="button" class="odo-gal-btn" id="odo_gal_btn">🖼 اختيار من المعرض</button>
@@ -2258,6 +2287,20 @@ function car(){
     if($('#ms_drv'))$('#ms_drv').onchange=()=>{clearErr($('#ms_drv'));clearErr($('#ms_drv_new'));const n=$('#ms_drv').value==='__new__';$('#ms_drv_new').style.display=n?'':'none';if(n)$('#ms_drv_new').focus()};
     if($('#ms_drv_new'))$('#ms_drv_new').oninput=()=>clearErr($('#ms_drv_new'));
     $('#ms_part').onchange=updMsU;
+    if($('#ms_search')&&$('#ms_part')){
+      const _msAll=[...$('#ms_part').options].map(o=>({v:o.value,t:o.text}));
+      $('#ms_search').oninput=()=>{
+        const q=_normAr($('#ms_search').value);
+        const sel=$('#ms_part'),prev=sel.value;
+        sel.innerHTML='';
+        _msAll.forEach(o=>{
+          if(!q||o.v===''||o.v==='__custom__'||_normAr(o.t).includes(q)){
+            const op=document.createElement('option');op.value=o.v;op.text=o.t;sel.appendChild(op);
+          }
+        });
+        if([...sel.options].some(o=>o.value===prev))sel.value=prev;
+      };
+    }
     $('#ms_add').onclick=()=>{
       const v=$('#ms_part').value,qty=+(+$('#ms_qty').value||1);
       if(!v)return toast('اختار صنف من المخزون الأول','err');
@@ -2319,7 +2362,7 @@ function car(){
     const _c=window.can||(()=>false);
     const mainEl=$('main');
     if(_c('odo')&&mainEl){
-      mainEl.insertAdjacentHTML('beforeend',`<div class="box" id="drv_odo"><h2>📸 صور العداد (تحديث تلقائي)</h2><p style="margin:0 0 8px;color:var(--m);font-size:13px">صوّر العداد واضغط <b>بصباعك ضغطة واحدة على الرقم</b> هيقراه فوراً (أو اكتبه بإيدك تحت).</p><div class="odo-actions"><label for="d_odo_file" class="odo-cam-btn" id="d_odo_cam">📷 صوّر العداد بالكاميرا</label><label for="d_odo_gal" class="odo-gal-btn" id="d_odo_gal_btn">🖼 اختيار من المعرض</label><input type="file" id="d_odo_file" accept="image/*" capture="environment" style="position:fixed;left:-9999px;opacity:0;width:1px;height:1px"><input type="file" id="d_odo_gal" accept="image/*" style="position:fixed;left:-9999px;opacity:0;width:1px;height:1px"></div><div id="d_oc_wrap" class="odo-crop-wrap"><canvas id="d_oc_cv"></canvas></div>
+      mainEl.insertAdjacentHTML('beforeend',`<div class="box" id="drv_odo"><h2>📸 صور العداد (تحديث تلقائي)</h2><div class="odo-actions"><label for="d_odo_file" class="odo-cam-btn" id="d_odo_cam">📷 صوّر العداد بالكاميرا</label><label for="d_odo_gal" class="odo-gal-btn" id="d_odo_gal_btn">🖼 اختيار من المعرض</label><input type="file" id="d_odo_file" accept="image/*" capture="environment" style="position:fixed;left:-9999px;opacity:0;width:1px;height:1px"><input type="file" id="d_odo_gal" accept="image/*" style="position:fixed;left:-9999px;opacity:0;width:1px;height:1px"></div><div id="d_oc_wrap" class="odo-crop-wrap"><canvas id="d_oc_cv"></canvas></div>
 <div id="d_oc_bwrow" class="odo-bw-row"><canvas id="d_oc_bw" class="odo-bw"></canvas><button type="button" id="d_oc_cfm" class="odo-confirm-btn">تأكيد العداد ✓</button></div>
 <button type="button" id="d_oc_read" style="display:none;background:#1d2229;color:#fff;border:none;border-radius:8px;padding:7px 14px;font-size:13px;font-weight:700;margin:4px 0">قراءة العداد</button>
 <img id="d_odo_img" class="odo-preview" alt="صورة العداد"><div id="d_odo_st" class="odo-status"></div><div class="odo-res"><label style="flex:1;min-width:160px">العداد الحالي (كم) <input id="d_odo_val" type="number" min="0" value="${c.km!==''&&c.km!=null?c.km:''}" style="width:100%;font-size:18px;font-weight:800"></label><button type="button" id="d_odo_save" style="background:#059669">حفظ وتحديث العداد</button></div></div>`);
@@ -2329,8 +2372,11 @@ function car(){
         c.km=num;
         const uLbl=window.curUserLabel?window.curUserLabel():'سائق';
         lg((c.plate||c.name)+': تصوير العداد = '+num.toLocaleString()+' كم');
+        const _odoMsg=`${uLbl} صوّر عداد ${c.name||('عربية '+(cur+1))} (${c.plate||'-'}) — العداد الحالي بقى ${num.toLocaleString()} كم`;
+        S.odoNotifs=S.odoNotifs||[];S.odoNotifs.unshift({key:'odo|'+cur+'|'+num+'|'+Date.now(),text:'📸 '+_odoMsg,level:'odo'});
+        if(S.odoNotifs.length>30)S.odoNotifs.length=30;
         save('shared');
-        if(typeof sendRemotePush==='function')sendRemotePush('تحديث عداد — Petro Crose',`${uLbl} صوّر عداد ${c.name||('عربية '+(cur+1))} (${c.plate||'-'}) — العداد الحالي بقى ${num.toLocaleString()} كم`,true);
+        if(typeof sendRemotePush==='function')sendRemotePush('تحديث عداد — Petro Crose',_odoMsg,true);
         toast(`اتحدّث العداد: ${num.toLocaleString()} كم ✓`,'ok');
         car();
       };
