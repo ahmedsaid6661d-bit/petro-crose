@@ -51,7 +51,9 @@ nav{display:flex;gap:8px;padding:8px 28px;background:#fff;position:relative;z-in
 .doc-menu button:hover{background:#f1f5f9}
 .odo-crop-wrap{position:relative;display:none;max-width:100%;margin:8px auto;border-radius:10px;overflow:hidden;border:1.5px solid #cbd5e1;background:#0f172a;touch-action:none}
 .odo-crop-wrap canvas{display:block;width:100%;height:auto}
-.odo-bw{display:none;width:100%;max-height:76px;object-fit:contain;border-radius:8px;border:1px solid #cbd5e1;background:#fff;margin:6px 0}
+.odo-bw-row{display:none;align-items:center;gap:8px;margin:8px 0;flex-wrap:wrap}
+.odo-bw{flex:1;min-width:160px;max-height:74px;object-fit:contain;border-radius:8px;border:1.5px solid #cbd5e1;background:#fff}
+.odo-confirm-btn{background:#059669;color:#fff;border:none;border-radius:10px;padding:10px 14px;font-size:13.5px;font-weight:800;cursor:pointer;white-space:nowrap;margin:0}
 .odo-sliders{display:none;grid-template-columns:1fr 1fr;gap:6px 10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:8px 10px;margin:6px 0;font-size:11.5px;color:#334155}
 .odo-sliders label{display:flex;flex-direction:column;gap:2px;margin:0;width:100%}
 .odo-sliders input[type=range]{width:100%;margin:0}
@@ -353,7 +355,8 @@ async function pushState(which){
   const nextVer=(ver[which]||0)+1;
   setSync('جاري الحفظ أونلاين...','');
   try{
-    const {data,error}=await sb.from('app_state').upsert({id:which,data:payload,version:nextVer},{onConflict:'id'}).select('version').single();
+    const qSave=role==='dev'?sb.from('app_state').upsert({id:which,data:payload,version:nextVer},{onConflict:'id'}):sb.from('app_state').update({data:payload,version:nextVer}).eq('id',which);
+    const {data,error}=await qSave.select('version').single();
     if(error)throw error;
     ver[which]=data?.version??nextVer;
     setSync('تم الحفظ','ok');
@@ -2105,7 +2108,14 @@ function attachOdoCropReader(prefix, file, curKm, onRead, onStatus){
       const dark=new Uint8Array(N);
       let dCnt=0;
       for(let i=0;i<N;i++){const v=gs[i]<thr?1:0;dark[i]=v;dCnt+=v}
-      if(dCnt>N*0.62){for(let i=0;i<N;i++)dark[i]=1-dark[i]}
+      // احسب نسبة البكسلات الغامقة في قلب الصورة (إذا كان القلب غامقاً = أرقام بيضاء على خلفية سوداء)
+      let innerD=0,innerT=0;
+      for(let y=Math.floor(bH*0.2);y<Math.floor(bH*0.8);y++){
+        for(let x=Math.floor(bW*0.15);x<Math.floor(bW*0.85);x++){innerD+=dark[y*bW+x];innerT++}
+      }
+      if(innerT>0&&innerD>innerT*0.58){
+        for(let i=0;i<N;i++)dark[i]=1-dark[i];
+      }
       // مسح الإطار الأسود المتصل بالـ 4 حواف (BFS Flood-Fill)
       const q=new Int32Array(N);let qh=0,qt=0;
       const push=(x,y)=>{const idx=y*bW+x;if(dark[idx]){dark[idx]=0;q[qt++]=idx}};
@@ -2115,8 +2125,25 @@ function attachOdoCropReader(prefix, file, curKm, onRead, onStatus){
         const idx=q[qh++],x=idx%bW,y=(idx-x)/bW;
         if(x>0)push(x-1,y);if(x+1<bW)push(x+1,y);if(y>0)push(x,y-1);if(y+1<bH)push(x,y+1);
       }
+      // إذا تبقى كتلة سوداء كبيرة تحوي أرقاماً بيضاء (مثل 11364)، اقلبها تلقائياً لتصبح الأرقام سوداء على أبيض
+      let remD=0;for(let i=0;i<N;i++)remD+=dark[i];
+      if(remD>N*0.22){
+        // احسب حدود الكتلة المتبقية واقلبها داخلياً فقط
+        let rx0=bW,rx1=0,ry0=bH,ry1=0;
+        for(let y=0;y<bH;y++)for(let x=0;x<bW;x++)if(dark[y*bW+x]){if(x<rx0)rx0=x;if(x>rx1)rx1=x;if(y<ry0)ry0=y;if(y>ry1)ry1=y}
+        for(let y=ry0;y<=ry1;y++)for(let x=rx0;x<=rx1;x++){const idx=y*bW+x;dark[idx]=1-dark[idx]}
+        // امسح أي حواف جديدة
+        qh=0;qt=0;
+        for(let x=0;x<bW;x++){push(x,0);push(x,bH-1)}
+        for(let y=0;y<bH;y++){push(0,y);push(bW-1,y)}
+        while(qh<qt){
+          const idx=q[qh++],x=idx%bW,y=(idx-x)/bW;
+          if(x>0)push(x-1,y);if(x+1<bW)push(x+1,y);if(y>0)push(x,y-1);if(y+1<bH)push(x,y+1);
+        }
+      }
       for(let i=0;i<N;i++){const j=i*4,v=dark[i]?0:255;d[j]=d[j+1]=d[j+2]=v;d[j+3]=255}
       tx.putImageData(id,0,0);
+      const bwRow=$('#'+prefix+'bwrow');if(bwRow)bwRow.style.display='flex';
       if(bw)bw.style.display='block';
 
       const colSum=new Int32Array(bW);
@@ -2228,10 +2255,20 @@ function attachOdoCropReader(prefix, file, curKm, onRead, onStatus){
       cx.lineWidth=2.5;cx.strokeStyle='#10b981';cx.stroke();
       const txt=decodeRegion(b.x,b.y,b.w,b.h);
       const ms=Math.round(performance.now()-t0);
+      const cfmBtn=$('#'+prefix+'cfm');
       if(txt&&txt.length>=3){
-        if(onRead)onRead(parseInt(txt,10),ms);
-      }else if(onStatus){
-        onStatus('👆 اضغط بصباعك مباشرة فوق أرقام العداد (زي 116200) — القراءة فورية ('+ms+'ms)','warn');
+        const num=parseInt(txt,10);
+        if(cfmBtn){
+          cfmBtn.textContent='تأكيد: '+num.toLocaleString()+' كم ✓';
+          cfmBtn.onclick=()=>{const sv=$(prefix==='d_oc_'?'#d_odo_save':'#odo_save');const iv=$(prefix==='d_oc_'?'#d_odo_val':'#odo_val');if(iv)iv.value=num;if(sv)sv.click();};
+        }
+        if(onRead)onRead(num,ms);
+      }else{
+        if(cfmBtn){
+          cfmBtn.textContent='تأكيد العداد ✓';
+          cfmBtn.onclick=()=>{const sv=$(prefix==='d_oc_'?'#d_odo_save':'#odo_save');if(sv)sv.click();};
+        }
+        if(onStatus)onStatus('👆 اضغط بصباعك مباشرة فوق أرقام العداد — القراءة فورية ('+ms+'ms)','warn');
       }
     };
 
@@ -2274,7 +2311,7 @@ function car(){
       <input type="file" id="odo_gal" accept="image/*" style="display:none">
     </div>
     <div id="a_oc_wrap" class="odo-crop-wrap"><canvas id="a_oc_cv"></canvas></div>
-<canvas id="a_oc_bw" class="odo-bw"></canvas>
+<div id="a_oc_bwrow" class="odo-bw-row"><canvas id="a_oc_bw" class="odo-bw"></canvas><button type="button" id="a_oc_cfm" class="odo-confirm-btn">تأكيد العداد ✓</button></div>
 <button type="button" id="a_oc_read" style="display:none;background:#1d2229;color:#fff;border:none;border-radius:8px;padding:7px 14px;font-size:13px;font-weight:700;margin:4px 0">قراءة العداد</button>
 <img id="odo_img" class="odo-preview" alt="صورة العداد">
     <div id="odo_st" class="odo-status"></div>
@@ -2386,7 +2423,7 @@ function car(){
     const mainEl=$('main');
     if(_c('odo')&&mainEl){
       mainEl.insertAdjacentHTML('beforeend',`<div class="box" id="drv_odo"><h2>📸 صور العداد (تحديث تلقائي)</h2><p style="margin:0 0 8px;color:var(--m);font-size:13px">صوّر العداد واضغط <b>بصباعك ضغطة واحدة على الرقم</b> هيقراه فوراً (أو اكتبه بإيدك تحت).</p><div class="odo-actions"><label for="d_odo_file" class="odo-cam-btn" id="d_odo_cam">📷 صوّر العداد بالكاميرا</label><label for="d_odo_gal" class="odo-gal-btn" id="d_odo_gal_btn">🖼 اختيار من المعرض</label><input type="file" id="d_odo_file" accept="image/*" capture="environment" style="position:fixed;left:-9999px;opacity:0;width:1px;height:1px"><input type="file" id="d_odo_gal" accept="image/*" style="position:fixed;left:-9999px;opacity:0;width:1px;height:1px"></div><div id="d_oc_wrap" class="odo-crop-wrap"><canvas id="d_oc_cv"></canvas></div>
-<canvas id="d_oc_bw" class="odo-bw"></canvas>
+<div id="d_oc_bwrow" class="odo-bw-row"><canvas id="d_oc_bw" class="odo-bw"></canvas><button type="button" id="d_oc_cfm" class="odo-confirm-btn">تأكيد العداد ✓</button></div>
 <button type="button" id="d_oc_read" style="display:none;background:#1d2229;color:#fff;border:none;border-radius:8px;padding:7px 14px;font-size:13px;font-weight:700;margin:4px 0">قراءة العداد</button>
 <img id="d_odo_img" class="odo-preview" alt="صورة العداد"><div id="d_odo_st" class="odo-status"></div><div class="odo-res"><label style="flex:1;min-width:160px">العداد الحالي (كم) <input id="d_odo_val" type="number" min="0" value="${c.km!==''&&c.km!=null?c.km:''}" style="width:100%;font-size:18px;font-weight:800"></label><button type="button" id="d_odo_save" style="background:#059669">حفظ وتحديث العداد</button></div></div>`);
       const setSt=(txt,cls='')=>{const el=$('#d_odo_st');if(el){el.style.display='block';el.className='odo-status'+(cls?' '+cls:'');el.textContent=txt}};
