@@ -2068,10 +2068,9 @@ function licensesPage(filter=''){
 }
 
 
-// ====== قارئ 7-Segment السريع (أوفلاين <100ms بدون API أو Tesseract) ======
+// ====== قارئ 7-Segment السريع باللمس (أوفلاين <20ms بدون API أو Tesseract) ======
 function attachOdoCropReader(prefix, file, curKm, onRead, onStatus){
-  const wrap=$('#'+prefix+'wrap'),cv=$('#'+prefix+'cv'),bw=$('#'+prefix+'bw'),sl=$('#'+prefix+'sl');
-  const sxEl=$('#'+prefix+'x'),syEl=$('#'+prefix+'y'),swEl=$('#'+prefix+'w'),shEl=$('#'+prefix+'h');
+  const wrap=$('#'+prefix+'wrap'),cv=$('#'+prefix+'cv'),bw=$('#'+prefix+'bw');
   const rBtn=$('#'+prefix+'read');
   if(!wrap||!cv||!file)return;
   const url=URL.createObjectURL(file);
@@ -2086,7 +2085,7 @@ function attachOdoCropReader(prefix, file, curKm, onRead, onStatus){
     bc.drawImage(img,0,0,cv.width,cv.height);
 
     // كشف مبدئي تلقائي لمستطيل الشاشة البرتقالي/الخضراء
-    let bx=0.22,by=0.38,bwf=0.56,bhf=0.20;
+    let box={x:cv.width*0.18,y:cv.height*0.36,w:cv.width*0.64,h:cv.height*0.24};
     try{
       const id=bc.getImageData(0,0,cv.width,cv.height),px=id.data;
       let minX=cv.width,minY=cv.height,maxX=0,maxY=0,cnt=0;
@@ -2099,104 +2098,118 @@ function attachOdoCropReader(prefix, file, curKm, onRead, onStatus){
         }
       }
       if(cnt>40&&maxX-minX>30&&maxY-minY>12){
-        bx=Math.max(0,(minX+(maxX-minX)*0.22)/cv.width);
-        bwf=Math.min(1-bx,((maxX-minX)*0.76)/cv.width);
-        by=Math.max(0,(minY+(maxY-minY)*0.08)/cv.height);
-        bhf=Math.min(1-by,((maxY-minY)*0.84)/cv.height);
+        const padX=(maxX-minX)*0.04,padY=(maxY-minY)*0.12;
+        box.x=Math.max(0,minX-padX);
+        box.y=Math.max(0,minY-padY);
+        box.w=Math.min(cv.width-box.x,(maxX-minX)+padX*2);
+        box.h=Math.min(cv.height-box.y,(maxY-minY)+padY*2);
       }
     }catch(e){}
-    if(sxEl)sxEl.value=Math.round(bx*100);
-    if(syEl)syEl.value=Math.round(by*100);
-    if(swEl)swEl.value=Math.round(bwf*100);
-    if(shEl)shEl.value=Math.round(bhf*100);
+
     wrap.style.display='block';
-    if(sl)sl.style.display='grid';
     if(bw)bw.style.display='block';
     if(rBtn)rBtn.style.display='inline-flex';
 
-    const getBox=()=>{
-      const x=Math.max(0,Math.min(90,+(sxEl?.value||20)))/100;
-      const y=Math.max(0,Math.min(90,+(syEl?.value||38)))/100;
-      const w=Math.max(8,Math.min(100-x*100,+(swEl?.value||55)))/100;
-      const h=Math.max(6,Math.min(100-y*100,+(shEl?.value||20)))/100;
-      return{x:Math.round(x*cv.width),y:Math.round(y*cv.height),w:Math.round(w*cv.width),h:Math.round(h*cv.height)};
-    };
-    const decode=()=>{
-      const b=getBox();
-      // ارسم الصورة + المستطيل الأحمر
+    const HR=14; // نصف قطر مقبض التكبير/التصغير
+    const drawOverlay=()=>{
       cx.drawImage(baseCv,0,0);
       cx.fillStyle='rgba(0,0,0,0.42)';
-      cx.fillRect(0,0,cv.width,b.y);
-      cx.fillRect(0,b.y+b.h,cv.width,cv.height-(b.y+b.h));
-      cx.fillRect(0,b.y,b.x,b.h);
-      cx.fillRect(b.x+b.w,b.y,cv.width-(b.x+b.w),b.h);
-      cx.strokeStyle='#ef4444';cx.lineWidth=3;
-      cx.strokeRect(b.x,b.y,b.w,b.h);
+      cx.fillRect(0,0,cv.width,box.y);
+      cx.fillRect(0,box.y+box.h,cv.width,cv.height-(box.y+box.h));
+      cx.fillRect(0,box.y,box.x,box.h);
+      cx.fillRect(box.x+box.w,box.y,cv.width-(box.x+box.w),box.h);
+      cx.strokeStyle='#ef4444';cx.lineWidth=3.5;
+      cx.strokeRect(box.x,box.y,box.w,box.h);
+      // مقابض السحب (زاوية أسفل يمين + زاوية أعلى شمال)
+      [[box.x+box.w,box.y+box.h],[box.x,box.y]].forEach(([hx,hy])=>{
+        cx.beginPath();cx.arc(hx,hy,HR,0,Math.PI*2);
+        cx.fillStyle='#ef4444';cx.fill();
+        cx.lineWidth=3;cx.strokeStyle='#ffffff';cx.stroke();
+      });
+    };
 
-      // تحويل منطقة القص لأبيض وأسود حاد
-      const cw=Math.max(80,b.w),ch=Math.max(30,b.h);
+    const decode=()=>{
+      drawOverlay();
+      const bx=Math.round(box.x),by=Math.round(box.y),bW=Math.max(40,Math.round(box.w)),bH=Math.max(24,Math.round(box.h));
       const tcv=bw||document.createElement('canvas');
-      tcv.width=cw;tcv.height=ch;
+      tcv.width=bW;tcv.height=bH;
       const tx=tcv.getContext('2d',{willReadFrequently:true});
-      tx.drawImage(baseCv,b.x,b.y,b.w,b.h,0,0,cw,ch);
-      const id=tx.getImageData(0,0,cw,ch),d=id.data;
-      const gs=new Uint8Array(cw*ch);
-      let sum=0;
-      for(let i=0;i<cw*ch;i++){const j=i*4;const g=Math.round(0.30*d[j]+0.58*d[j+1]+0.12*d[j+2]);gs[i]=g;sum+=g}
-      const mean=sum/(cw*ch);
+      tx.drawImage(baseCv,bx,by,bW,bH,0,0,bW,bH);
+      const id=tx.getImageData(0,0,bW,bH),d=id.data;
+      const N=bW*bH,gs=new Uint8Array(N);
+      for(let i=0;i<N;i++){const j=i*4;gs[i]=Math.round(0.30*d[j]+0.58*d[j+1]+0.12*d[j+2])}
       const sorted=Array.from(gs).sort((a,b)=>a-b);
-      const lo=sorted[Math.floor(sorted.length*0.05)]||0,hi=sorted[Math.floor(sorted.length*0.95)]||255;
+      const lo=sorted[Math.floor(N*0.05)]||0,hi=sorted[Math.floor(N*0.95)]||255;
       const thr=lo+(hi-lo)*0.46;
-      const dark=new Uint8Array(cw*ch);
-      let darkCnt=0;
-      for(let i=0;i<cw*ch;i++){const isD=gs[i]<thr?1:0;dark[i]=isD;darkCnt+=isD}
+      const dark=new Uint8Array(N);
+      let dCnt=0;
+      for(let i=0;i<N;i++){const v=gs[i]<thr?1:0;dark[i]=v;dCnt+=v}
       // لو معظم الخلفية سوداء (LED أبيض مضيء) نعكس
-      const inv=darkCnt>cw*ch*0.58;
-      for(let i=0;i<cw*ch;i++){
-        if(inv)dark[i]=1-dark[i];
-        const j=i*4,v=dark[i]?0:255;d[j]=d[j+1]=d[j+2]=v;d[j+3]=255;
+      if(dCnt>N*0.62){
+        for(let i=0;i<N;i++)dark[i]=1-dark[i];
       }
+      // إزالة الإطار الأسود المتصل بالـ 4 حواف (BFS Flood-Fill)
+      const q=new Int32Array(N);let qh=0,qt=0;
+      const push=(x,y)=>{const idx=y*bW+x;if(dark[idx]){dark[idx]=0;q[qt++]=idx}};
+      for(let x=0;x<bW;x++){push(x,0);push(x,bH-1)}
+      for(let y=0;y<bH;y++){push(0,y);push(bW-1,y)}
+      while(qh<qt){
+        const idx=q[qh++],x=idx%bW,y=(idx-x)/bW;
+        if(x>0)push(x-1,y);
+        if(x+1<bW)push(x+1,y);
+        if(y>0)push(x,y-1);
+        if(y+1<bH)push(x,y+1);
+      }
+      // عرض النسخة النظيفة من غير إطار
+      for(let i=0;i<N;i++){const j=i*4,v=dark[i]?0:255;d[j]=d[j+1]=d[j+2]=v;d[j+3]=255}
       tx.putImageData(id,0,0);
 
       // تقسيم الأعمدة لأرقام منفصلة
-      const colSum=new Int32Array(cw);
-      for(let x=0;x<cw;x++)for(let y=0;y<ch;y++)colSum[x]+=dark[y*cw+x];
-      const minCol=Math.max(1,Math.floor(ch*0.04));
+      const colSum=new Int32Array(bW);
+      for(let x=0;x<bW;x++)for(let y=0;y<bH;y++)colSum[x]+=dark[y*bW+x];
       const segs=[];let inS=false,st=0;
-      for(let x=0;x<cw;x++){
-        if(colSum[x]>=minCol&&!inS){inS=true;st=x}
-        else if(colSum[x]<minCol&&inS){inS=false;if(x-st>=Math.max(3,cw*0.015))segs.push([st,x])}
+      for(let x=0;x<bW;x++){
+        if(colSum[x]>=2&&!inS){inS=true;st=x}
+        else if(colSum[x]<2&&inS){inS=false;if(x-st>=3)segs.push([st,x])}
       }
-      if(inS&&cw-st>=Math.max(3,cw*0.015))segs.push([st,cw]);
+      if(inS&&bW-st>=3)segs.push([st,bW]);
+
+      // قياس ارتفاع كل قطعة وفلترة الأرقام الكبيرة فقط (تجاهل ODO تلقائياً!)
+      const info=[];
+      for(const [x0,x1] of segs){
+        let y0=bH,y1=0,has=false;
+        for(let y=0;y<bH;y++)for(let x=x0;x<x1;x++)if(dark[y*bW+x]){has=true;if(y<y0)y0=y;if(y>y1)y1=y}
+        if(has)info.push([x0,x1,y0,y1+1,y1-y0+1]);
+      }
+      if(!info.length)return'';
+      const maxH=Math.max(...info.map(s=>s[4]));
+      const digits=info.filter(s=>s[4]>=maxH*0.65);
 
       const MAP={
         '1110111':'0','0010010':'1','1011101':'2','1011011':'3','0111010':'4',
         '1101011':'5','1101111':'6','1010010':'7','1111111':'8','1111011':'9',
-        '0100100':'1','0010110':'1'
+        '0100100':'1','0010110':'1','0101111':'6','1100111':'6'
       };
-      const readSeg=(x0,x1)=>{
-        let y0=ch,y1=0;
-        for(let y=0;y<ch;y++){for(let x=x0;x<x1;x++){if(dark[y*cw+x]){if(y<y0)y0=y;if(y>y1)y1=y}}}
-        const w=x1-x0,h=y1-y0+1;
-        if(h<ch*0.3)return'';
-        if(w/Math.max(1,h)<0.30)return'1';
+      const readSeg=([x0,x1,y0,y1,dh])=>{
+        const dw=x1-x0;
+        if(dw/Math.max(1,dh)<0.36)return'1';
         const den=(fx0,fx1,fy0,fy1)=>{
-          const ax=Math.floor(x0+w*fx0),bx_=Math.ceil(x0+w*fx1),ay=Math.floor(y0+h*fy0),by=Math.ceil(y0+h*fy1);
+          const ax=Math.floor(x0+dw*fx0),bx_=Math.max(ax+1,Math.floor(x0+dw*fx1));
+          const ay=Math.floor(y0+dh*fy0),by=Math.max(ay+1,Math.floor(y0+dh*fy1));
           let c1=0,tot=0;
-          for(let y=Math.max(0,ay);y<Math.min(ch,by);y++)for(let x=Math.max(0,ax);x<Math.min(cw,bx_);x++){c1+=dark[y*cw+x];tot++}
+          for(let y=Math.max(0,ay);y<Math.min(bH,by);y++)for(let x=Math.max(0,ax);x<Math.min(bW,bx_);x++){c1+=dark[y*bW+x];tot++}
           return tot?c1/tot:0;
         };
         const bits=[
-          den(0.22,0.78,0.00,0.18), // A top
-          den(0.00,0.28,0.10,0.46), // B top-left
-          den(0.72,1.00,0.10,0.46), // C top-right
-          den(0.22,0.78,0.42,0.58), // D middle
-          den(0.00,0.28,0.54,0.90), // E bottom-left
-          den(0.72,1.00,0.54,0.90), // F bottom-right
-          den(0.22,0.78,0.82,1.00)  // G bottom
-        ].map(v=>v>0.33?'1':'0').join('');
+          den(0.24,0.78,0.00,0.20),
+          den(0.00,0.30,0.12,0.48),
+          den(0.70,1.00,0.12,0.48),
+          den(0.22,0.78,0.40,0.60),
+          den(0.00,0.30,0.52,0.88),
+          den(0.70,1.00,0.52,0.88),
+          den(0.22,0.76,0.80,1.00)
+        ].map(v=>v>0.28?'1':'0').join('');
         if(MAP[bits])return MAP[bits];
-        // أقرب رقم بأقل فرق بكسلات
         let best='',bestD=99;
         for(const[k,dig] of Object.entries(MAP)){
           let dd=0;for(let i=0;i<7;i++)if(k[i]!==bits[i])dd++;
@@ -2204,20 +2217,57 @@ function attachOdoCropReader(prefix, file, curKm, onRead, onStatus){
         }
         return bestD<=2?best:'';
       };
-      const out=segs.map(([x0,x1])=>readSeg(x0,x1)).join('');
-      return out;
+      return digits.map(readSeg).join('');
     };
+
     const run=()=>{
       const t0=performance.now();
       const txt=decode();
       const ms=Math.round(performance.now()-t0);
-      if(txt&&txt.length>=4){
+      if(txt&&txt.length>=3){
         if(onRead)onRead(parseInt(txt,10),ms);
       }else if(onStatus){
-        onStatus('حرّك المستطيل الأحمر فوق أرقام العداد فقط (من غير ODO) — القراءة فورية ('+ms+'ms)','warn');
+        onStatus('اسحب المستطيل الأحمر فوق أرقام العداد ودوس "قراءة العداد" ('+ms+'ms)','warn');
       }
     };
-    [sxEl,syEl,swEl,shEl].forEach(el=>{if(el)el.oninput=run});
+
+    // تحريك وتكبير/تصغير المستطيل بالصباع مباشرة جوه الصورة
+    let drag=null;
+    const pt=e=>{
+      const r=cv.getBoundingClientRect();
+      return{x:(e.clientX-r.left)*(cv.width/r.width),y:(e.clientY-r.top)*(cv.height/r.height)};
+    };
+    cv.onpointerdown=e=>{
+      const p=pt(e);
+      const hitBR=Math.hypot(p.x-(box.x+box.w),p.y-(box.y+box.h))<HR*2.2;
+      const hitTL=Math.hypot(p.x-box.x,p.y-box.y)<HR*2.2;
+      const hitIn=p.x>=box.x&&p.x<=box.x+box.w&&p.y>=box.y&&p.y<=box.y+box.h;
+      if(hitBR)drag={m:'br',ox:p.x,oy:p.y,b:{...box}};
+      else if(hitTL)drag={m:'tl',ox:p.x,oy:p.y,b:{...box}};
+      else if(hitIn)drag={m:'mv',ox:p.x,oy:p.y,b:{...box}};
+      else return;
+      cv.setPointerCapture(e.pointerId);
+      e.preventDefault();
+    };
+    cv.onpointermove=e=>{
+      if(!drag)return;
+      const p=pt(e),dx=p.x-drag.ox,dy=p.y-drag.oy,b0=drag.b;
+      if(drag.m==='mv'){
+        box.x=Math.max(0,Math.min(cv.width-b0.w,b0.x+dx));
+        box.y=Math.max(0,Math.min(cv.height-b0.h,b0.y+dy));
+      }else if(drag.m==='br'){
+        box.w=Math.max(50,Math.min(cv.width-b0.x,b0.w+dx));
+        box.h=Math.max(28,Math.min(cv.height-b0.y,b0.h+dy));
+      }else if(drag.m==='tl'){
+        const nx=Math.max(0,Math.min(b0.x+b0.w-50,b0.x+dx));
+        const ny=Math.max(0,Math.min(b0.y+b0.h-28,b0.y+dy));
+        box.w=b0.w+(b0.x-nx);box.h=b0.h+(b0.y-ny);box.x=nx;box.y=ny;
+      }
+      drawOverlay();
+    };
+    cv.onpointerup=()=>{if(!drag)return;drag=null;run()};
+    cv.onpointercancel=()=>{drag=null};
+
     if(rBtn)rBtn.onclick=run;
     run();
   };
@@ -2242,13 +2292,7 @@ function car(){
     </div>
     <div id="a_oc_wrap" class="odo-crop-wrap"><canvas id="a_oc_cv"></canvas></div>
 <canvas id="a_oc_bw" class="odo-bw"></canvas>
-<div id="a_oc_sl" class="odo-sliders">
-  <label>يمين/شمال <input id="a_oc_x" type="range" min="0" max="80" value="22"></label>
-  <label>عرض <input id="a_oc_w" type="range" min="15" max="100" value="56"></label>
-  <label>فوق/تحت <input id="a_oc_y" type="range" min="0" max="85" value="38"></label>
-  <label>ارتفاع <input id="a_oc_h" type="range" min="6" max="60" value="20"></label>
-</div>
-<button type="button" id="a_oc_read" style="display:none;background:#1d2229;color:#fff;border:none;border-radius:8px;padding:7px 14px;font-size:13px;font-weight:700;margin:4px 0">⚡ إعادة قراءة المستطيل</button>
+<button type="button" id="a_oc_read" style="display:none;background:#1d2229;color:#fff;border:none;border-radius:8px;padding:7px 14px;font-size:13px;font-weight:700;margin:4px 0">قراءة العداد</button>
 <img id="odo_img" class="odo-preview" alt="صورة العداد">
     <div id="odo_st" class="odo-status"></div>
     <div class="odo-res">
@@ -2360,13 +2404,7 @@ function car(){
     if(_c('odo')&&mainEl){
       mainEl.insertAdjacentHTML('beforeend',`<div class="box" id="drv_odo"><h2>📸 صور العداد (تحديث تلقائي)</h2><p style="margin:0 0 8px;color:var(--m);font-size:13px">صوّر العداد عشان يظهر قدامك هنا وتتأكد من الرقم، واكتبه تحت ودوس <b>حفظ وتحديث العداد</b> — هيتحدّث فوراً ويبعت إشعار للأدمن.</p><div class="odo-actions"><label for="d_odo_file" class="odo-cam-btn" id="d_odo_cam">📷 صوّر العداد بالكاميرا</label><label for="d_odo_gal" class="odo-gal-btn" id="d_odo_gal_btn">🖼 اختيار من المعرض</label><input type="file" id="d_odo_file" accept="image/*" capture="environment" style="position:fixed;left:-9999px;opacity:0;width:1px;height:1px"><input type="file" id="d_odo_gal" accept="image/*" style="position:fixed;left:-9999px;opacity:0;width:1px;height:1px"></div><div id="d_oc_wrap" class="odo-crop-wrap"><canvas id="d_oc_cv"></canvas></div>
 <canvas id="d_oc_bw" class="odo-bw"></canvas>
-<div id="d_oc_sl" class="odo-sliders">
-  <label>يمين/شمال <input id="d_oc_x" type="range" min="0" max="80" value="22"></label>
-  <label>عرض <input id="d_oc_w" type="range" min="15" max="100" value="56"></label>
-  <label>فوق/تحت <input id="d_oc_y" type="range" min="0" max="85" value="38"></label>
-  <label>ارتفاع <input id="d_oc_h" type="range" min="6" max="60" value="20"></label>
-</div>
-<button type="button" id="d_oc_read" style="display:none;background:#1d2229;color:#fff;border:none;border-radius:8px;padding:7px 14px;font-size:13px;font-weight:700;margin:4px 0">⚡ إعادة قراءة المستطيل</button>
+<button type="button" id="d_oc_read" style="display:none;background:#1d2229;color:#fff;border:none;border-radius:8px;padding:7px 14px;font-size:13px;font-weight:700;margin:4px 0">قراءة العداد</button>
 <img id="d_odo_img" class="odo-preview" alt="صورة العداد"><div id="d_odo_st" class="odo-status"></div><div class="odo-res"><label style="flex:1;min-width:160px">العداد الحالي (كم) <input id="d_odo_val" type="number" min="0" value="${c.km!==''&&c.km!=null?c.km:''}" style="width:100%;font-size:18px;font-weight:800"></label><button type="button" id="d_odo_save" style="background:#059669">حفظ وتحديث العداد</button></div></div>`);
       const setSt=(txt,cls='')=>{const el=$('#d_odo_st');if(el){el.style.display='block';el.className='odo-status'+(cls?' '+cls:'');el.textContent=txt}};
       const loadT=()=>new Promise((res,rej)=>{if(window.Tesseract)return res(window.Tesseract);const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';sc.onload=()=>res(window.Tesseract);sc.onerror=()=>rej(new Error('تعذّر تحميل قارئ الأرقام'));document.head.appendChild(sc)});
