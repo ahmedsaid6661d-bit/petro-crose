@@ -914,7 +914,8 @@ function summary(){
   const z=s=>s.replace(/\s/g,'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[أإآ]/g,'ا');
   $('#q').oninput=e=>app.querySelectorAll('.car').forEach(b=>b.parentElement.hidden=!z(b.textContent).includes(z(e.target.value)));
 }
-const lg=t=>{const uName=(window.curUserLabel?window.curUserLabel():(role==='dev'?'الأدمن':'مستخدم'));(S.audit||=[]).unshift({d:new Date().toLocaleString('en-GB'),u:uName,t});S.audit.length=Math.min(S.audit.length,500);if(role&&role!=='dev'&&!/^⛔/.test(String(t||''))){const aTxt=`👤 ${uName}: ${t}`;(S.odoNotifs||=[]).unshift({key:'aud|'+Date.now()+'|'+Math.random().toString(36).slice(2,5),text:aTxt,level:'audit'});if(S.odoNotifs.length>40)S.odoNotifs.length=40;if(typeof sendRemotePush==='function')sendRemotePush('حركة جديدة — Petro Crose',aTxt);}};
+const lg=t=>{const _dt=new Date().toLocaleString('en-GB',{hour12:false});const uName=(window.curUserLabel?window.curUserLabel():(role==='dev'?'الأدمن':'مستخدم'));(S.audit||=[]).unshift({d:_dt,u:uName,t});S.audit.length=Math.min(S.audit.length,500);if(role&&role!=='dev'&&!/^⛔/.test(String(t||''))){const aTxt=`👤 ${uName} | ${_dt}
+${t}`;(S.odoNotifs||=[]).unshift({key:'aud|'+Date.now()+'|'+Math.random().toString(36).slice(2,5),text:aTxt,level:'audit'});if(S.odoNotifs.length>40)S.odoNotifs.length=40;if(typeof sendRemotePush==='function')sendRemotePush('حركة جديدة — Petro Crose',aTxt);}};
 const tbl=(H,rows)=>`<table><tr>${H.map(x=>`<th>${x}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</table>`;
 function page(html){cur=-1;app.innerHTML=head()+`<main>${html}</main>`;nav()}
 const kb=a=>`<details class="km"><summary aria-label="خيارات">⋮</summary><button ${a}>مسح</button></details>`;
@@ -1688,15 +1689,16 @@ function stock(add){
   if(add){
     const updUnit=()=>{const pt=S.parts.find(x=>x.id===$('#si').value);if($('#su_lbl')&&pt)$('#su_lbl').textContent=unitOf(pt)};
     $('#si').onchange=updUnit;updUnit();
-    $('#sok').onclick=()=>{const id=$('#si').value,q=+$('#sq').value;if(!id||!q)return $('#sm').textContent='اكتب كمية صحيحة';const pt=S.parts.find(p=>p.id==id);S.moves.push({id,q,date:new Date().toISOString()});lg('مخزون: '+pt.n+' '+fmtQty(q,pt));save('both');notify();$('#sq').value='';$('#sm').textContent='اتضاف. الكمية دلوقتي: '+fmtQty(qty(id),pt)};
+    $('#sok').onclick=()=>{const id=$('#si').value,q=+$('#sq').value;if(!id||!q)return $('#sm').textContent='اكتب كمية صحيحة';const pt=S.parts.find(p=>p.id==id);const _bQ=qty(id);S.moves.push({id,q,date:new Date().toISOString()});const _aQ=qty(id);lg(`مخزون (إضافة): ${pt.n} +${fmtQty(q,pt)} | قبل: ${fmtQty(_bQ,pt)} → بعد: ${fmtQty(_aQ,pt)}`);save('both');notify();$('#sq').value='';$('#sm').textContent='اتضاف. الكمية دلوقتي: '+fmtQty(qty(id),pt)};
     const updEUnit=()=>{const pt=S.parts.find(x=>x.id===$('#ei').value);if($('#eu_lbl')&&pt)$('#eu_lbl').textContent=unitOf(pt)};
     $('#ei').onchange=updEUnit;updEUnit();
     $('#eok').onclick=()=>{
       const id=$('#ei').value,raw=Math.abs(+$('#eq').value||0);
       if(!id||!(raw>0))return $('#em').textContent='اكتب رقم صحيح أكبر من صفر';
-      const pt=S.parts.find(p=>p.id==id);
+      const pt=S.parts.find(p=>p.id==id);const _bQ=qty(id);
       S.moves.push({id,q:-raw,date:new Date().toISOString()});if(typeof fifoConsume==='function')fifoConsume(id,raw);
-      lg('تعديل مخزون (خصم): '+pt.n+' -'+fmtQty(raw,pt));
+      const _aQ=qty(id);
+      lg(`تعديل مخزون (خصم): ${pt.n} -${fmtQty(raw,pt)} | قبل: ${fmtQty(_bQ,pt)} → بعد: ${fmtQty(_aQ,pt)}`);
       save('both');
       notify();
       $('#eq').value='';
@@ -2459,8 +2461,8 @@ function car(){
       const techs=[...app.querySelectorAll('.ms-tech:checked')].map(el=>el.value);
       const isOldMs=S.maintMode==='old';
       c.hist.unshift({id:partId,n:partName,km:kmVal,date:dVal,note:noteVal,qty,cost:costVal||'',techs,driver:msDriver,noDeduct:isOldMs});
-      if(kmVal!==''&&(c.km===''||kmVal>+c.km))c.km=kmVal;
-      lg(`صيانة ${isOldMs?'قديمة (بدون خصم)':'من المخزون'} (${c.plate||c.name}): ${partName} (${qty} ${unit})`);
+      const _oKm=c.km;if(kmVal!==''&&(c.km===''||kmVal>+c.km))c.km=kmVal;
+      lg(`صيانة ${isOldMs?'قديمة (بدون خصم)':'من المخزون'} | ${c.name||''} (${c.plate||'-'}) | ${partName}: ${qty} ${unit} | العداد قبل: ${_oKm!==''&&_oKm!=null?(+_oKm).toLocaleString():'-'} → بعد: ${kmVal!==''?(+kmVal).toLocaleString():'-'} كم | سائق: ${msDriver||'-'}${techs&&techs.length?' | فنيين: '+techs.join('، '):''}`);
       save('both');
       toast(`اتسجلت الصيانة: ${partName}${isOldMs?' (بدون خصم من المخزون)':(v!=='__custom__'?' واتخصم '+qty+' '+unit+' من المخزون':'')}`,'ok');
       S.maintMode='new';S.tab=0;car();
@@ -2498,9 +2500,9 @@ function car(){
           if(window.blockSelfAccount)await window.blockSelfAccount(`عداد أقل من الحالي في ${c.name||('عربية '+(cur+1))}: كتب ${num.toLocaleString()} بدل ${(+c.km).toLocaleString()}`);
           return;
         }
-        c.km=num;
+        const _pKm=(c.km!==''&&c.km!=null)?+c.km:null;c.km=num;const _diff=_pKm!=null?` | فرق: ${num-_pKm>=0?'+':''}${(num-_pKm).toLocaleString()} كم`:'';
         const uLbl=window.curUserLabel?window.curUserLabel():'سائق';
-        lg((c.plate||c.name)+': تصوير العداد = '+num.toLocaleString()+' كم');
+        lg(`تصوير العداد | ${c.name||''} (${c.plate||'-'}) | قبل: ${_pKm!=null?_pKm.toLocaleString():'-'} كم → بعد: ${num.toLocaleString()} كم${_diff}`);
         const _odoMsg=`${uLbl} صوّر عداد ${c.name||('عربية '+(cur+1))} (${c.plate||'-'}) — العداد الحالي بقى ${num.toLocaleString()} كم`;
         S.odoNotifs=S.odoNotifs||[];S.odoNotifs.unshift({key:'odo|'+cur+'|'+num+'|'+Date.now(),text:'📸 '+_odoMsg,level:'odo'});
         if(S.odoNotifs.length>30)S.odoNotifs.length=30;
@@ -2598,11 +2600,11 @@ function car(){
   };
   const applyOdoKm=(val,srcLabel)=>{
     if(val===''||isNaN(+val)||+val<0)return toast('اكتب رقم عداد صحيح','err');
-    const num=Math.round(+val);
-    c.km=num;
+    const num=Math.round(+val);const _pKm=(c.km!==''&&c.km!=null)?+c.km:null;
+    c.km=num;const _diff=_pKm!=null?` | فرق: ${num-_pKm>=0?'+':''}${(num-_pKm).toLocaleString()} كم`:'';
     const kmInp=app.querySelector('[data-c="km"]');if(kmInp)kmInp.value=num;
     const odoInp=$('#odo_val');if(odoInp)odoInp.value=num;
-    lg((c.plate||c.name)+': '+srcLabel+' = '+num.toLocaleString()+' كم');
+    lg(`${srcLabel} | ${c.name||''} (${c.plate||'-'}) | قبل: ${_pKm!=null?_pKm.toLocaleString():'-'} كم → بعد: ${num.toLocaleString()} كم${_diff}`);
     save('both');
     if(role!=='dev'&&typeof sendRemotePush==='function'){
       const uLbl=window.curUserLabel?window.curUserLabel():'سائق';
@@ -2697,7 +2699,7 @@ function car(){
     const isOld=S.maintMode==='old';
     const note=$('#hn').value;S.moves||=[];
     c.hist.unshift(...ids.map(id=>{const p=S.parts.find(p=>p.id==id),n=Math.abs(+app.querySelector(`[data-q="${id}"]`).value)||1,ref=isOld?'':(Date.now()+'-'+id);if(!isOld)S.moves.push({id,q:-n,ref});return{id,n:p.n,km,date,note,qty:n,cost:n*(p.price||0),ref,techs:getPartTechs(id),driver:drvVal,noDeduct:isOld}}));
-    ids.forEach(relog);lg((c.plate||c.name)+(isOld?': إضافة صيانة قديمة (بدون خصم من المخزون)':': إضافة صيانة'));S.maintMode='new';save('both');toast(isOld?'اتسجلت الصيانة القديمة بدون خصم من المخزون':'اتسجلت الصيانة واتخصمت من المخزون','ok');car();
+    const _detParts=ids.map(id=>{const p=S.parts.find(x=>x.id==id)||{n:id};const n=+(app.querySelector(`.q[data-q="${id}"]`)?.value)||1;return `${p.n}: ${n} ${unitOf(p)}`}).join('، ');const _oldKm=c.km;ids.forEach(relog);lg(`${isOld?'صيانة قديمة (بدون خصم)':'إضافة صيانة'} | ${c.name||''} (${c.plate||'-'}) | ${_detParts} | العداد قبل: ${_oldKm!==''&&_oldKm!=null?(+_oldKm).toLocaleString():'-'} → بعد: ${km!==''?(+km).toLocaleString():'-'} كم${drvVal?' | سائق: '+drvVal:''}`);S.maintMode='new';save('both');toast(isOld?'اتسجلت الصيانة القديمة بدون خصم من المخزون':'اتسجلت الصيانة واتخصمت من المخزون','ok');car();
   };
   app.querySelectorAll('[data-del]').forEach(t=>t.onclick=()=>{
     const[x]=c.hist.splice(t.dataset.del,1);lg((c.plate||c.name)+': مسح صيانة '+x.n);
