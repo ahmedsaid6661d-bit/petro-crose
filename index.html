@@ -331,7 +331,8 @@ function extractShared(state){
     open:state.open||'',tab:state.tab||0,
     odoNotifs:Array.isArray(state.odoNotifs)?state.odoNotifs:[],
     batches:Array.isArray(state.batches)?state.batches:[],
-    sharedAudit:Array.isArray(state.audit)?state.audit.slice(0,300):[]
+    sharedAudit:Array.isArray(state.audit)?state.audit.slice(0,300):[],
+    sharedOps:{sup:state.sup||[],pay:state.pay||[],trips:state.trips||[],paid:state.paid||[],next:state.next||{},prices:state.prices||[],garage:state.garage||[],tools:state.tools||[]}
   };
 }
 function extractPrivate(state){
@@ -371,13 +372,14 @@ function mergeState(sharedData,privateData){
     odoNotifs:Array.isArray(sh.odoNotifs)?sh.odoNotifs:[],
     batches:Array.isArray(sh.batches)?sh.batches:[],
     audit:Array.isArray(sh.sharedAudit)&&sh.sharedAudit.length?sh.sharedAudit:(Array.isArray(pr.audit)?pr.audit:[]),
-    sup:Array.isArray(pr.sup)?pr.sup:[],
-    pay:Array.isArray(pr.pay)?pr.pay:[],
-    trips:Array.isArray(pr.trips)?pr.trips:[],
-    paid:Array.isArray(pr.paid)?pr.paid:[],
-    next:pr.next||{},
-    prices:Array.isArray(pr.prices)?pr.prices:[],
-    garage:Array.isArray(pr.garage)?pr.garage:[],
+    sup:Array.isArray(sh.sharedOps?.sup)&&sh.sharedOps.sup.length?sh.sharedOps.sup:(Array.isArray(pr.sup)?pr.sup:[]),
+    pay:Array.isArray(sh.sharedOps?.pay)&&sh.sharedOps.pay.length?sh.sharedOps.pay:(Array.isArray(pr.pay)?pr.pay:[]),
+    trips:Array.isArray(sh.sharedOps?.trips)&&sh.sharedOps.trips.length?sh.sharedOps.trips:(Array.isArray(pr.trips)?pr.trips:[]),
+    paid:Array.isArray(sh.sharedOps?.paid)&&sh.sharedOps.paid.length?sh.sharedOps.paid:(Array.isArray(pr.paid)?pr.paid:[]),
+    next:sh.sharedOps?.next&&Object.keys(sh.sharedOps.next).length?sh.sharedOps.next:(pr.next||{}),
+    prices:Array.isArray(sh.sharedOps?.prices)&&sh.sharedOps.prices.length?sh.sharedOps.prices:(Array.isArray(pr.prices)?pr.prices:[]),
+    garage:Array.isArray(sh.sharedOps?.garage)&&sh.sharedOps.garage.length?sh.sharedOps.garage:(Array.isArray(pr.garage)?pr.garage:[]),
+    tools:Array.isArray(sh.sharedOps?.tools)&&sh.sharedOps.tools.length?sh.sharedOps.tools:(Array.isArray(pr.tools)?pr.tools:[]),
     audit:Array.isArray(pr.audit)?pr.audit:[],
     bk:pr.bk||0,
     wa:Array.isArray(pr.wa)&&pr.wa.length?pr.wa:[{},{}],
@@ -504,6 +506,7 @@ async function loadAllData(){
     ['admin_all','صلاحيات أدمن كاملة (مع تسجيل كل حركة)']
   ];
   window.can=k=>role==='dev'||(Array.isArray(window.userProf.perms)&&(window.userProf.perms.includes('admin_all')||window.userProf.perms.includes(k)));
+  window.isAdm=()=>role==='dev'||(window.userProf&&Array.isArray(window.userProf.perms)&&window.userProf.perms.includes('admin_all'));
   window.blockSelfAccount=async reason=>{
     const uLbl=window.curUserLabel?window.curUserLabel():'مستخدم';
     try{await sb.from('profiles').update({blocked:true,block_reason:reason||'عداد أقل من الحالي'}).eq('user_id',user.id);}catch(_){}
@@ -686,7 +689,7 @@ function status(c,p){
 }
 const worst=c=>{const a=S.parts.map(p=>status(c,p)[0]);return['late','soon','no','ok'].find(x=>a.includes(x))||'no'};
 const plate=c=>`<span class="plate"><i>مصر EGYPT</i><b>${esc(c.plate||'ــــ')}</b></span>`;
-const head=()=>{const _c=window.can||(k=>role=='dev');const _up=window.userProf||{allowed_car:null};const _lbl=window.curUserLabel?window.curUserLabel():(role=='dev'?'أدمن':'سائق');const _carsList=_up.allowed_car!=null&&role!='dev'?[S.cars[_up.allowed_car]].map(c=>[c,_up.allowed_car]):S.cars.map((c,i)=>[c,i]);return`<header><img src="${LOGO}" alt=""><h1>Petro Crose<br><small>متابعة صيانة العربيات</small></h1><div class="hmeta"><span class="pill">${esc(_lbl)}</span><button class="g" id="out">خروج</button>${(()=>{const _ac=S?unreadAlerts().length:0;return `<button type="button" class="bell-btn${_ac?" has-alerts":""}" id="bell_btn" aria-label="التنبيهات" title="التنبيهات"><svg width="16" height="16" viewBox="0 0 24 24" fill="#fff"><path d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22zm7-6v-5c0-3.07-1.64-5.64-4.5-6.32V4a2.5 2.5 0 0 0-5 0v.68C6.63 5.36 5 7.92 5 11v5l-2 2v1h18v-1l-2-2z"/></svg>${_ac?`<span class="bell-cnt">${_ac}</span>`:""}</button>`})()}</div></header><nav><div class="dd cars"><button id="nm">الصيانة ▾</button><div>${role=='dev'||_up.allowed_car==null?'<button data-go="">كل العربيات</button>':''}${_carsList.map(([c,i])=>c?`<button data-go="${i}">${esc(c.name||'عربية '+(i+1))} ${esc(c.plate)}</button>`:'').join('')}</div></div>${_c('licenses')?'<button id="nlic">الرخص وبيانات السواقين</button>':''}${role=='dev'?'<button id="nb">المشتريات</button><button id="nu">الموردين</button><button id="na">سجل التعديلات</button><button id="ny">المرتبات</button><button id="nx">أسعار الموردين</button><button id="npr">الأسعار</button><button id="ng">مصاريف الجراج</button>':''}${_c('stock')?`<div class="dd"><button>المخزون ▾</button><div>${role=='dev'?'<button id="sa">إضافة مخزون</button><button id="sn_btn">إضافة أصناف جديدة</button>':''}<button id="sc">المخزون الحالي</button>${role=='dev'?'<button id="stools">مخزون أدوات الصيانة</button>':''}</div></div>`:''}${cur!==null&&(role=='dev'||_up.allowed_car==null)?'<button id="nb_back" class="g" style="background:#fff;color:var(--r);border:1.5px solid var(--r)">رجوع للعربيات</button>':''}${role=='dev'?'<button id="nadmin" style="margin-right:auto">Admin</button>':''}</nav>`;};
+const head=()=>{const _c=window.can||(k=>role=='dev');const _up=window.userProf||{allowed_car:null};const _lbl=window.curUserLabel?window.curUserLabel():(role=='dev'?'أدمن':'سائق');const _carsList=_up.allowed_car!=null&&role!='dev'?[S.cars[_up.allowed_car]].map(c=>[c,_up.allowed_car]):S.cars.map((c,i)=>[c,i]);return`<header><img src="${LOGO}" alt=""><h1>Petro Crose<br><small>متابعة صيانة العربيات</small></h1><div class="hmeta"><span class="pill">${esc(_lbl)}</span><button class="g" id="out">خروج</button>${(()=>{const _ac=S?unreadAlerts().length:0;return `<button type="button" class="bell-btn${_ac?" has-alerts":""}" id="bell_btn" aria-label="التنبيهات" title="التنبيهات"><svg width="16" height="16" viewBox="0 0 24 24" fill="#fff"><path d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22zm7-6v-5c0-3.07-1.64-5.64-4.5-6.32V4a2.5 2.5 0 0 0-5 0v.68C6.63 5.36 5 7.92 5 11v5l-2 2v1h18v-1l-2-2z"/></svg>${_ac?`<span class="bell-cnt">${_ac}</span>`:""}</button>`})()}</div></header><nav><div class="dd cars"><button id="nm">الصيانة ▾</button><div>${role=='dev'||_up.allowed_car==null?'<button data-go="">كل العربيات</button>':''}${_carsList.map(([c,i])=>c?`<button data-go="${i}">${esc(c.name||'عربية '+(i+1))} ${esc(c.plate)}</button>`:'').join('')}</div></div>${_c('licenses')?'<button id="nlic">الرخص وبيانات السواقين</button>':''}${(window.isAdm?window.isAdm():role=='dev')?'<button id="nb">المشتريات</button><button id="nu">الموردين</button><button id="na">سجل التعديلات</button><button id="ny">المرتبات</button><button id="nx">أسعار الموردين</button><button id="npr">الأسعار</button><button id="ng">مصاريف الجراج</button>':''}${_c('stock')?`<div class="dd"><button>المخزون ▾</button><div>${(window.isAdm?window.isAdm():role=='dev')?'<button id="sa">إضافة مخزون</button><button id="sn_btn">إضافة أصناف جديدة</button>':''}<button id="sc">المخزون الحالي</button>${(window.isAdm?window.isAdm():role=='dev')?'<button id="stools">مخزون أدوات الصيانة</button>':''}</div></div>`:''}${cur!==null&&(role=='dev'||_up.allowed_car==null)?'<button id="nb_back" class="g" style="background:#fff;color:var(--r);border:1.5px solid var(--r)">رجوع للعربيات</button>':''}${role=='dev'?'<button id="nadmin" style="margin-right:auto">Admin</button>':''}</nav>`;};
 
 function alerts(){
   const a=[];
@@ -825,7 +828,7 @@ const REC={tyre:['الكاوتش والبطارية',{date:'تاريخ التر�
 const type=k=>['date','warranty'].includes(k)?'date':['km','liters','cost','amount'].includes(k)?'number':k=='photo'?'file':'text';
 
 function extra(c){
-  const dev=role=='dev',carIdx=cur;c.rec||={};
+  const dev=(window.isAdm?window.isAdm():role=='dev'),carIdx=cur;c.rec||={};
   $('main').insertAdjacentHTML('beforeend',Object.entries(REC).map(([t,[title,f]])=>{
     const list=c.rec[t]||[],add=dev||t=='fault';
     return`<details class="box" data-t="${t}" ${S.open==t?'open':''}><summary>${title} (${list.length})</summary>${add?`<div class="row">${Object.entries(f).map(([k,l])=>`<label>${l} <input data-n="${k}" type="${type(k)}" ${k=='photo'?'accept="image/*"':''} ${k=='date'?`value="${today()}"`:''}></label>`).join('')}<button data-add>ضيف</button></div>`:''}<table><tr>${Object.values(f).map(l=>`<th>${l}</th>`).join('')}<th></th></tr>${list.map((r,i)=>`<tr>${Object.keys(f).map(k=>`<td>${k=='photo'?(r[k]?`<a data-img="${i}" href="#">عرض</a>`:'-'):esc(r[k])}</td>`).join('')}<td>${t=='fault'?(r.done?'اتصلح ':'مفتوح '):''}${dev?`${t=='fault'&&!r.done?`<button data-done="${i}">اتصلح</button> `:''}${kb(`data-rm="${i}"`)}`:''}</td></tr>`).join('')}</table></details>`
@@ -1493,7 +1496,7 @@ function fifoConsume(partId,qty){
 }
 
 function pricingPage(filter=''){
-  if(role!='dev')return;
+  if(!(window.isAdm?window.isAdm():role=='dev'))return;
   cur=null;
   const list=S.parts.filter(p=>!filter||(p.n||'').toLowerCase().includes(filter.toLowerCase()));
   const uLbl=p=>unitOf(p)==='L'?'لتر':'قطعة';
@@ -1651,13 +1654,13 @@ const nav=()=>{
     renderAlertModal(false);
   };
   app.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{if(b.dataset.go==='')return home();cur=+b.dataset.go;frame=0;S.tab=0;car()});
-  if(role=='dev'){$('#nb').onclick=()=>shop();$('#nu').onclick=suppliers;$('#na').onclick=audit;$('#ny').onclick=()=>payroll();$('#nx').onclick=prices;$('#npr').onclick=()=>pricingPage();$('#ng').onclick=()=>garage();$('#nadmin').onclick=adminPage;if($('#stools'))$('#stools').onclick=()=>toolsPage()}
+  if(window.isAdm?window.isAdm():role=='dev'){$('#nb').onclick=()=>shop();$('#nu').onclick=suppliers;$('#na').onclick=audit;$('#ny').onclick=()=>payroll();$('#nx').onclick=prices;$('#npr').onclick=()=>pricingPage();$('#ng').onclick=()=>garage();if($('#stools'))$('#stools').onclick=()=>toolsPage()}if(role=='dev'&&$('#nadmin'))$('#nadmin').onclick=adminPage
   if($('#nlic'))$('#nlic').onclick=()=>licensesPage();if($('#sc'))$('#sc').onclick=()=>stock(false);if($('#sa'))if($('#sa'))$('#sa').onclick=()=>stock(true);if($('#sn_btn'))$('#sn_btn').onclick=()=>newPartsPage();if($('#nb_back'))$('#nb_back').onclick=home
 };
 function stock(add){
-  if(add&&role!='dev')return;S.moves||=[];const qty=id=>S.moves.filter(m=>m.id==id).reduce((t,m)=>t+m.q,0);
+  if(add&&!(window.isAdm?window.isAdm():role=='dev'))return;S.moves||=[];const qty=id=>S.moves.filter(m=>m.id==id).reduce((t,m)=>t+m.q,0);
   app.innerHTML=head()+`<main>
-    <div class="box">${add?`<h2>إضافة كمية لصنف موجود</h2><div class="row"><select id="si">${S.parts.map(p=>`<option value="${p.id}">${esc(p.n)} (${unitOf(p)})</option>`).join('')}</select><input id="sq" type="number" step="any" placeholder="الكمية"><span id="su_lbl" style="font-weight:700">${S.parts[0]?unitOf(S.parts[0]):'قطعة'}</span><button id="sok">تم</button></div><p id="sm"></p>`:`<div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px"><h2 style="margin:0">المخزون الحالي</h2>${role==='dev'?'<div style="display:flex;gap:8px;flex-wrap:wrap"><button id="st_print" type="button">طباعة المخزون</button><button id="st_print_low" type="button" style="background:#b5121f">طباعة الناقص</button></div>':''}</div><div class="inv-tbl-scroll"><table><tr><th>الصنف</th><th>الكمية</th><th>حد التنبيه</th><th>الوحدة</th></tr>${S.parts.map(p=>{const q=qty(p.id),low=p.min>0&&q<=p.min;return`<tr class="${low?'stk-row-low':''}"><td>${esc(p.n)}</td><td>${low?`<span class="stk-low">${q}</span>`:q}</td><td>${p.min>0?p.min:'-'}</td><td>${unitOf(p)}</td></tr>`}).join('')}</table></div>`}</div>
+    <div class="box">${add?`<h2>إضافة كمية لصنف موجود</h2><div class="row"><select id="si">${S.parts.map(p=>`<option value="${p.id}">${esc(p.n)} (${unitOf(p)})</option>`).join('')}</select><input id="sq" type="number" step="any" placeholder="الكمية"><span id="su_lbl" style="font-weight:700">${S.parts[0]?unitOf(S.parts[0]):'قطعة'}</span><button id="sok">تم</button></div><p id="sm"></p>`:`<div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px"><h2 style="margin:0">المخزون الحالي</h2>${(window.isAdm?window.isAdm():role=='dev')?'<div style="display:flex;gap:8px;flex-wrap:wrap"><button id="st_print" type="button">طباعة المخزون</button><button id="st_print_low" type="button" style="background:#b5121f">طباعة الناقص</button></div>':''}</div><div class="inv-tbl-scroll"><table><tr><th>الصنف</th><th>الكمية</th><th>حد التنبيه</th><th>الوحدة</th></tr>${S.parts.map(p=>{const q=qty(p.id),low=p.min>0&&q<=p.min;return`<tr class="${low?'stk-row-low':''}"><td>${esc(p.n)}</td><td>${low?`<span class="stk-low">${q}</span>`:q}</td><td>${p.min>0?p.min:'-'}</td><td>${unitOf(p)}</td></tr>`}).join('')}</table></div>`}</div>
     ${add?`<div class="box"><h2>➖ تعديل مخزون (خصم كمية)</h2><div class="row"><select id="ei">${S.parts.map(p=>`<option value="${p.id}">${esc(p.n)} (${unitOf(p)})</option>`).join('')}</select><input id="eq" type="number" min="0" step="any" placeholder="الكمية اللي هتتخصم"><span id="eu_lbl" style="font-weight:700">${S.parts[0]?unitOf(S.parts[0]):'قطعة'}</span><button id="eok" style="background:#1d2229">خصم من المخزون</button></div><p id="em" style="margin:8px 0 0;color:var(--m);font-size:13px"></p></div>`:''}
     ${add?`<div class="box"><h2>➕ إضافة قطعة غيار جديدة</h2><p style="margin-top:0;color:var(--m);font-size:13px">لو جبت صنف جديد مش موجود في المخزون، سجّله هنا وهيظهرلك في المخزون وAdmin والموردين فوراً.</p><div class="row"><input id="np_name" placeholder="اسم القطعة الجديدة"><select id="np_unit" style="min-width:90px;width:auto"><option value="قطعة">قطعة</option><option value="L">لتر (L)</option></select><input id="np_qty" type="number" min="0" step="any" placeholder="الكمية المبدئية (اختياري)"><input id="np_min" type="number" min="0" step="any" placeholder="حد التنبيه (اختياري)"><button id="np_add">إضافة للمخزون</button></div><p id="np_msg" style="margin:8px 0 0;color:var(--m);font-size:13px"></p></div>`:''}
   </main>`;
@@ -1715,7 +1718,7 @@ function stock(add){
   }
 }
 function newPartsPage(){
-  if(role!='dev')return;
+  if(!(window.isAdm?window.isAdm():role=='dev'))return;
   S.moves||=[];
   const qty=id=>S.moves.filter(m=>m.id==id).reduce((t,m)=>t+m.q,0);
   page(`<div class="box">
@@ -1752,7 +1755,7 @@ function newPartsPage(){
 
 // ====== مخزون أدوات الصيانة (العدة) ======
 function toolsPage(){
-  if(role!='dev')return;
+  if(!(window.isAdm?window.isAdm():role=='dev'))return;
   clearInterval(spin);cur=null;S.tools||=[];
   const isToolLow=t=>(+t.min>0&&(+t.q||0)<=+t.min)||t.s==='مفقود';
   app.innerHTML=head()+`<main>
@@ -1861,7 +1864,7 @@ function marks(){
   app.querySelectorAll('.car').forEach(b=>{
     const c=S.cars[b.dataset.i],w=document.createElement('div');w.className='wrap';b.before(w);w.append(b);
     if(c.off)w.insertAdjacentHTML('beforeend','<div class="tri-wrap" title="موقوفة لعمل صيانة"><span class="tri"></span><span class="tri-lbl">صيانة</span></div>');
-    if(role!='dev')return;
+    if(!(window.isAdm?window.isAdm():role=='dev'))return;
     w.insertAdjacentHTML('beforeend',`<details class="kb"><summary aria-label="خيارات">⋮</summary><button>${c.off?'رجوع للشغل':'إيقاف مؤقت<small>لعمل صيانة</small>'}</button></details>`);
     w.querySelector('.kb button').onclick=()=>{c.off=c.off?'':'إيقاف مؤقت';c.offd=c.off?today():'';lg((c.plate||c.name||'عربية')+': '+(c.off||'رجعت الشغل'));save('both');home()}
   })
@@ -2090,7 +2093,7 @@ const DEFAULT_CAR_IMGS=[
 ];
 const carFallback=i=>DEFAULT_CAR_IMGS[i]||LOGO;
 function home(){
-  clearInterval(spin);cur=null;const dev=role=='dev';
+  clearInterval(spin);cur=null;const dev=(window.isAdm?window.isAdm():role=='dev');
   const allowCar=(!dev&&window.userProf&&window.userProf.allowed_car!=null)?+window.userProf.allowed_car:null;
   const carsToShow=allowCar!==null?[[S.cars[allowCar],allowCar]]:S.cars.map((c,i)=>[c,i]);
   app.innerHTML=head()+`<main><div class="grid">${carsToShow.map(([c,i])=>{
@@ -2124,7 +2127,7 @@ const shrink=f=>createImageBitmap(f).then(b=>{
 });
 function licensesPage(filter=''){
   cur=null;
-  const dev=role=='dev';
+  const dev=(window.isAdm?window.isAdm():role=='dev');
   const docStatus=dt=>{
     if(!dt)return['no','غير مسجل'];
     const d=Math.ceil((new Date(dt)-new Date(today()))/864e5);
@@ -2355,7 +2358,7 @@ const partsForCar=(idx)=>{
   return out.length?out:S.parts;
 };
 function car(){
-  clearInterval(spin);const c=S.cars[cur],dev=role=='dev',carIdx=cur;
+  clearInterval(spin);const c=S.cars[cur],dev=(window.isAdm?window.isAdm():role=='dev'),carIdx=cur;
   c.hist||=S.parts.filter(p=>c.log[p.id]).map(p=>({id:p.id,n:p.n,...c.log[p.id],note:''}));
   const _drvOdoBtn=(!dev&&window.can&&window.can('odo'))?'<label for="d_odo_file" id="drv_odo_top" style="background:#b5121f;color:#fff;border:none;border-radius:10px;padding:9px 14px;font-size:13.5px;font-weight:800;margin:0;white-space:nowrap;cursor:pointer;display:inline-flex;align-items:center;gap:4px">📸 صور العداد</label>':'';
   app.innerHTML=head()+`<main><div class="row" style="align-items:center"><h2>${esc(c.name||'عربية '+(cur+1))}</h2><div style="display:flex;flex-direction:column;align-items:center;gap:2px">${plate(c)}<div class="odo-box"><div class="top">العداد الحالي</div><div class="num">${c.km!==''&&c.km!=null?(+c.km).toLocaleString()+' <small>كم</small>':'<small>لسه متسجلش</small>'}</div></div></div>${_drvOdoBtn}</div><div class="view">${c.imgs.length?'<img id="v" alt="">':`<img src="${carFallback(cur)}" alt="">`}</div>${c.imgs.length>1?'<p>اسحب على الصورة علشان تلف العربية</p>':''}
