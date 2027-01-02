@@ -697,7 +697,7 @@ function status(c,p){
 }
 const worst=c=>{const a=S.parts.map(p=>status(c,p)[0]);return['late','soon','no','ok'].find(x=>a.includes(x))||'no'};
 const plate=c=>`<span class="plate"><i>مصر EGYPT</i><b>${esc(c.plate||'ــــ')}</b></span>`;
-const head=()=>{const _c=window.can||(k=>role=='dev');const _up=window.userProf||{allowed_car:null};const _lbl=window.curUserLabel?window.curUserLabel():(role=='dev'?'أدمن':'سائق');const _carsList=_up.allowed_car!=null&&role!='dev'?[S.cars[_up.allowed_car]].map(c=>[c,_up.allowed_car]):S.cars.map((c,i)=>[c,i]);return`<header><img src="${LOGO}" alt=""><h1>Petro Crose<br><small>متابعة صيانة العربيات</small></h1><div class="hmeta"><span class="pill">${esc(_lbl)}</span><button class="g" id="out">خروج</button>${(()=>{const _ac=S?unreadAlerts().length:0;return `<button type="button" class="bell-btn${_ac?" has-alerts":""}" id="bell_btn" aria-label="التنبيهات" title="التنبيهات"><svg width="16" height="16" viewBox="0 0 24 24" fill="#fff"><path d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22zm7-6v-5c0-3.07-1.64-5.64-4.5-6.32V4a2.5 2.5 0 0 0-5 0v.68C6.63 5.36 5 7.92 5 11v5l-2 2v1h18v-1l-2-2z"/></svg>${_ac?`<span class="bell-cnt">${_ac}</span>`:""}</button>`})()}</div></header><nav><div class="dd cars"><button id="nm">الصيانة ▾</button><div>${role=='dev'||_up.allowed_car==null?'<button data-go="">كل العربيات</button>':''}${_carsList.map(([c,i])=>c?`<button data-go="${i}">${esc(c.name||'عربية '+(i+1))} ${esc(c.plate)}</button>`:'').join('')}</div></div>${_c('licenses')?'<button id="nlic">الرخص وبيانات السواقين</button>':''}${(window.isAdm?window.isAdm():role=='dev')?'<button id="nb">المشتريات</button><button id="nu">الموردين</button><button id="na">سجل التعديلات</button><button id="ny">المرتبات</button><button id="nx">أسعار الموردين</button><button id="npr">الأسعار</button><button id="ng">مصاريف الجراج</button>':''}${_c('stock')?`<div class="dd"><button>المخزون ▾</button><div>${(window.isAdm?window.isAdm():role=='dev')?'<button id="sa">إضافة مخزون</button><button id="sn_btn">إضافة أصناف جديدة</button>':''}<button id="sc">المخزون الحالي</button>${(window.isAdm?window.isAdm():role=='dev')?'<button id="stools">مخزون أدوات الصيانة</button>':''}</div></div>`:''}${cur!==null&&(role=='dev'||_up.allowed_car==null)?'<button id="nb_back" class="g" style="background:#fff;color:var(--r);border:1.5px solid var(--r)">رجوع للعربيات</button>':''}${role=='dev'?'<button id="nadmin" style="margin-right:auto">Admin</button>':''}</nav>`;};
+const head=()=>{const _c=window.can||(k=>role=='dev');const _up=window.userProf||{allowed_car:null};const _lbl=window.curUserLabel?window.curUserLabel():(role=='dev'?'أدمن':'سائق');const _carsList=_up.allowed_car!=null&&role!='dev'?[S.cars[_up.allowed_car]].map(c=>[c,_up.allowed_car]):S.cars.map((c,i)=>[c,i]);return`<header><img src="${LOGO}" alt=""><h1>Petro Crose<br><small>متابعة صيانة العربيات</small></h1><div class="hmeta"><span class="pill">${esc(_lbl)}</span><button class="g" id="out">خروج</button>${(()=>{const _ac=S?unreadAlerts().length:0;return `<button type="button" class="bell-btn${_ac?" has-alerts":""}" id="bell_btn" aria-label="التنبيهات" title="التنبيهات"><svg width="16" height="16" viewBox="0 0 24 24" fill="#fff"><path d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22zm7-6v-5c0-3.07-1.64-5.64-4.5-6.32V4a2.5 2.5 0 0 0-5 0v.68C6.63 5.36 5 7.92 5 11v5l-2 2v1h18v-1l-2-2z"/></svg>${_ac?`<span class="bell-cnt">${_ac}</span>`:""}</button>`})()}</div></header><nav><div class="dd cars"><button id="nm">الصيانة ▾</button><div>${role=='dev'||_up.allowed_car==null?'<button data-go="">كل العربيات</button>':''}${_carsList.map(([c,i])=>c?`<button data-go="${i}">${esc(c.name||'عربية '+(i+1))} ${esc(c.plate)}</button>`:'').join('')}</div></div>${_c('licenses')?'<button id="nlic">الرخص وبيانات السواقين</button>':''}${(window.isAdm?window.isAdm():role=='dev')?'<button id="nb">المشتريات</button><button id="nu">الموردين</button><button id="na">سجل التعديلات</button><button id="ny">المرتبات</button><button id="nx">أسعار الموردين</button><button id="npr">الأسعار</button><button id="ng">مصاريف الجراج</button>':''}${_c('stock')?`<div class="dd"><button>المخزون ▾</button><div><button id="sc">المخزون الحالي</button>${(window.isAdm?window.isAdm():role=='dev')?'<button id="stools">مخزون أدوات الصيانة</button>':''}</div></div>`:''}${cur!==null&&(role=='dev'||_up.allowed_car==null)?'<button id="nb_back" class="g" style="background:#fff;color:var(--r);border:1.5px solid var(--r)">رجوع للعربيات</button>':''}${role=='dev'?'<button id="nadmin" style="margin-right:auto">Admin</button>':''}</nav>`;};
 
 function alerts(){
   const a=[];
@@ -2453,14 +2453,20 @@ function car(){
       if(isCust){$('#ms_u').textContent='قطعة';$('#ms_new').focus();return}
       const p=S.parts.find(x=>x.id===v);
       $('#ms_u').textContent=p?unitOf(p):'قطعة';
-      if(p&&!$('#ms_cost').value&&p.price>0)$('#ms_cost').value=+(p.price*(+$('#ms_qty').value||1)).toFixed(2);
+      const _msCostEl=$('#ms_cost');
+      if(p&&_msCostEl&&_msCostEl.dataset.manual!=='1'&&p.price>0){
+        const _mq=Math.abs(+$('#ms_qty').value||0)||1;
+        _msCostEl.value=+(p.price*_mq).toFixed(2);
+      }
     };
+    if($('#ms_cost'))$('#ms_cost').oninput=()=>{if($('#ms_cost').value==='')$('#ms_cost').dataset.manual='';else $('#ms_cost').dataset.manual='1';};
+    if($('#ms_qty'))$('#ms_qty').oninput=$('#ms_qty').onchange=()=>{if($('#ms_cost')&&$('#ms_cost').dataset.manual!=='1')updMsU();};
     const clearErr=el=>{if(el){el.style.borderColor='';el.style.boxShadow=''}};
     if($('#hd_drv'))$('#hd_drv').onchange=()=>{clearErr($('#hd_drv'));clearErr($('#hd_drv_new'));const n=$('#hd_drv').value==='__new__';$('#hd_drv_new').style.display=n?'':'none';if(n)$('#hd_drv_new').focus()};
     if($('#hd_drv_new'))$('#hd_drv_new').oninput=()=>clearErr($('#hd_drv_new'));
     if($('#ms_drv'))$('#ms_drv').onchange=()=>{clearErr($('#ms_drv'));clearErr($('#ms_drv_new'));const n=$('#ms_drv').value==='__new__';$('#ms_drv_new').style.display=n?'':'none';if(n)$('#ms_drv_new').focus()};
     if($('#ms_drv_new'))$('#ms_drv_new').oninput=()=>clearErr($('#ms_drv_new'));
-    $('#ms_part').onchange=updMsU;
+    $('#ms_part').onchange=()=>{if($('#ms_cost')){$('#ms_cost').dataset.manual='';$('#ms_cost').value='';}updMsU();};
     $('#ms_add').onclick=()=>{
       const v=$('#ms_part').value,qty=+(+$('#ms_qty').value||1);
       if(!v)return toast('اختار صنف من المخزون الأول','err');
@@ -2476,10 +2482,12 @@ function car(){
         const p=S.parts.find(x=>x.id===v);
         if(!p)return toast('الصنف مش موجود','err');
         partName=p.n;unit=unitOf(p);
-        if(!costVal&&p.price>0)costVal=+(p.price*qty).toFixed(2);
+        const _isManCost=$('#ms_cost')&&$('#ms_cost').dataset.manual==='1'&&costVal>0;
+        if(!_isManCost&&p.price>0)costVal=+(p.price*qty).toFixed(2);
         if(S.maintMode!=='old'){
           S.moves||=[];
           S.moves.push({id:partId,q:-qty,date:new Date().toISOString()});
+          if(typeof fifoConsume==='function'){const _fc=fifoConsume(partId,qty);if(!_isManCost&&_fc.used>0&&_fc.cost>0)costVal=+(_fc.cost+Math.max(0,qty-_fc.used)*(p.price||0)).toFixed(2);}
         }
       }
       const kmVal=$('#ms_km').value!==''?+$('#ms_km').value:(c.km!==''?+c.km:'');
@@ -2733,8 +2741,8 @@ function car(){
     }
     const isOld=S.maintMode==='old';
     const note=$('#hn').value;S.moves||=[];
-    c.hist.unshift(...ids.map(id=>{const p=S.parts.find(p=>p.id==id),n=Math.abs(+app.querySelector(`[data-q="${id}"]`).value)||1,ref=isOld?'':(Date.now()+'-'+id);if(!isOld)S.moves.push({id,q:-n,ref});return{id,n:p.n,km,date,note,qty:n,cost:n*(p.price||0),ref,techs:getPartTechs(id),driver:drvVal,noDeduct:isOld}}));
-    const _detParts=ids.map(id=>{const p=S.parts.find(x=>x.id==id)||{n:id};const n=+(app.querySelector(`.q[data-q="${id}"]`)?.value)||1;return `${p.n}: ${n} ${unitOf(p)}`}).join('، ');const _oldKm=c.km;ids.forEach(relog);lg(`${isOld?'صيانة قديمة (بدون خصم)':'إضافة صيانة'} | ${c.name||''} (${c.plate||'-'}) | ${_detParts} | العداد قبل: ${_oldKm!==''&&_oldKm!=null?(+_oldKm).toLocaleString():'-'} → بعد: ${km!==''?(+km).toLocaleString():'-'} كم${drvVal?' | سائق: '+drvVal:''}`);S.maintMode='new';save('both');toast(isOld?'اتسجلت الصيانة القديمة بدون خصم من المخزون':'اتسجلت الصيانة واتخصمت من المخزون','ok');car();
+    c.hist.unshift(...ids.map(id=>{const p=S.parts.find(p=>p.id==id),n=Math.abs(+app.querySelector(`[data-q="${id}"]`).value)||1,ref=isOld?'':(Date.now()+'-'+id);let _itemCost=+(n*(p.price||0)).toFixed(2);if(!isOld){S.moves.push({id,q:-n,ref});if(typeof fifoConsume==='function'){const _fc=fifoConsume(id,n);if(_fc.used>0&&_fc.cost>0)_itemCost=+(_fc.cost+Math.max(0,n-_fc.used)*(p.price||0)).toFixed(2);}}return{id,n:p.n,km,date,note,qty:n,cost:_itemCost,ref,techs:getPartTechs(id),driver:drvVal,noDeduct:isOld}}));
+    const _detParts=ids.map(id=>{const p=S.parts.find(x=>x.id==id)||{n:id};const n=+(app.querySelector(`[data-q="${id}"]`)?.value)||1;return `${p.n}: ${n} ${unitOf(p)}`}).join('، ');const _oldKm=c.km;ids.forEach(relog);lg(`${isOld?'صيانة قديمة (بدون خصم)':'إضافة صيانة'} | ${c.name||''} (${c.plate||'-'}) | ${_detParts} | العداد قبل: ${_oldKm!==''&&_oldKm!=null?(+_oldKm).toLocaleString():'-'} → بعد: ${km!==''?(+km).toLocaleString():'-'} كم${drvVal?' | سائق: '+drvVal:''}`);S.maintMode='new';save('both');toast(isOld?'اتسجلت الصيانة القديمة بدون خصم من المخزون':'اتسجلت الصيانة واتخصمت من المخزون','ok');car();
   };
   app.querySelectorAll('[data-del]').forEach(t=>t.onclick=()=>{
     const[x]=c.hist.splice(t.dataset.del,1);lg((c.plate||c.name)+': مسح صيانة '+x.n);
